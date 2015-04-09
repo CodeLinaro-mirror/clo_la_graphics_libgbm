@@ -69,7 +69,7 @@ gbm_create_device(int fd)
    backend = msmgbm_get_priv();
 
    if(backend == NULL) {
-       fprintf(stderr,"%s(%d): No backedn found, Device creation failed\n",__func__,__LINE__);
+       fprintf(stderr,"%s(%d): No backend found, Device creation failed\n",__func__,__LINE__);
       return NULL;
    }
 
@@ -87,13 +87,14 @@ gbm_create_device(int fd)
    gbm_dev->refcount = 1;
    gbm_dev->fd = fd;
 
-   if(backend->backend_name == NULL){
+   if(backend->backend_name != NULL){
        gbm_dev->name = backend->backend_name;
+       fprintf(stderr,"%s(%d): Info: backend name is: %s\n",__func__,__LINE__,gbm_dev->name);
    }
    else
    {
-      gbm_dev->name =NULL;
-      fprintf(stderr,"%s(%d): Info: backedn name is null\n",__func__,__LINE__);
+      gbm_dev->name = NULL;
+      fprintf(stderr,"%s(%d): Info: backend name is null\n",__func__,__LINE__);
    }
 
    return gbm_dev;

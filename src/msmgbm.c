@@ -312,8 +312,6 @@ msmgbm_bo_create(struct gbm_device *gbm,
        return NULL;
      }
 
-     fprintf(stderr,"%s(%d): Returning from bo_create\n",__func__,__LINE__);
-
     return gbmbo;
 }
 
@@ -369,12 +367,44 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
 }
 
 
+#ifdef BUILD_HAS_WAYLAND_SUPPORT
+#include <wayland-server.h>
+#include "waylandeglbufferinfo.h"
+#endif
+
 struct gbm_bo *
 msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
                                                       void *buffer, uint32_t usage)
 {
-    //TODO: Need to know how to get either a name or FD for this wl_buffer
-    return NULL;
+    struct gbm_bo *imported_bo = NULL;
+
+#ifdef BUILD_HAS_WAYLAND_SUPPORT
+    struct wl_resource* resource = NULL;
+    struct WaylandEglBufferInfo *buffer_info = NULL;
+    struct gbm_device* gbm_dev = &(msm_dev->base);
+
+    resource = (struct wl_resource*)(buffer);
+    if (resource == NULL){
+        fprintf(stderr, "%s(%d): INVALID buffer\n",__func__,__LINE__);
+        return NULL;
+    }
+    buffer_info = wl_resource_get_user_data(resource);
+    if (buffer_info == NULL){
+        fprintf(stderr, "%s(%d): INVALID buffer\n",__func__,__LINE__);
+        return NULL;
+    }
+
+    imported_bo = msmgbm_bo_import_from_name(gbm_dev, buffer_info->name);
+
+    imported_bo->format = buffer_info->format;
+    imported_bo->height = buffer_info->height;
+    imported_bo->width = buffer_info->width;
+    imported_bo->stride = buffer_info->stride0;
+#else
+    fprintf(stderr,"GBM_BO_IMPORT_WL_BUFFER not supported\n");
+#endif
+
+    return imported_bo;
 }
 
 struct gbm_bo *
@@ -382,6 +412,7 @@ msmgbm_bo_import_egl_image(struct msmgbm_device *msm_dev,
                                                       void *buffer, uint32_t usage)
 {
     //TODO: Need to know how to get either a name or FD for this egl image
+    fprintf(stderr,"GBM_BO_IMPORT_EGL_IMAGE not supported\n");
     return NULL;
 }
 
@@ -915,7 +946,7 @@ void* msmgbm_bo_gpu_map(struct gbm_bo *bo)
 
 int msmgbm_bo_gpu_unmap(struct gbm_bo *bo)
 {
-    fprintf(stderr,"%s(%d): BO will be unmapped from GPU MMU after GEM CLOSE \n",__func__,__LINE__);
+    // BO will be unmapped from GPU MMU after GEM CLOSE. Silent return
     return 0;
 }
 
