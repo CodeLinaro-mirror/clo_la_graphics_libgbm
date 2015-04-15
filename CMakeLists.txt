@@ -22,3 +22,4 @@ add_definitions (-DBUILD_HAS_WAYLAND_SUPPORT)
 
 install (TARGETS gbm-msm DESTINATION lib)
 install (FILES src/gbm.h DESTINATION include)
+install (FILES src/gbm_egl.h DESTINATION include)
