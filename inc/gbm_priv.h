@@ -287,7 +287,97 @@ extern "C" {
 
 
 /**
- * gbm device object
+ * Pixel component ID defines
+ * to be used at the generic plane object
+ *
+ */
+/* luma */
+#define PIXEL_COMPONENT_Y       0x00000001
+/* chroma blue */
+#define PIXEL_COMPONENT_Cb      0x00000002
+/* chroma red */
+#define PIXEL_COMPONENT_Cr      0x00000004
+/* red */
+#define PIXEL_COMPONENT_R       0x00000100
+/* green */
+#define PIXEL_COMPONENT_G       0x00000200
+/* blue */
+#define PIXEL_COMPONENT_B       0x00000400
+/*RAW 10 */
+#define PIXEL_COMPONENT_RAW10   0x00010000
+/*RAW 16 */
+#define PIXEL_COMPONENT_RAW16   0x00020000
+/* alpha */
+#define PIXEL_COMPONENT_A       0x00100000
+
+
+/* Maximum count of planes for given frame buffer*/
+#define MAX_NUM_OF_PLANES        5
+
+/**
+ * The generic_buf_layout structure is used with any pixel format that can be
+ * represented by it, such as:
+ *  - GBM_FORMAT_YCbCr_*_888
+ *  - GBM_FORMAT_FLEX_RGB*_888
+ *  - GBM_FORMAT_RGB[AX]_888[8],BGRA_8888,RGB_888
+ *  - GBM_FORMAT_YV12,Y8,Y16,YCbCr_422_SP/I,YCrCb_420_SP
+ *  - even implementation defined formats that can be represented by
+ *    the structures
+ *
+ * Vertical increment (aka. row increment or stride) describes the distance in
+ * bytes from the first pixel of one row to the first pixel of the next row
+ * (below) for the component plane. This can be negative.
+ *
+ * Horizontal increment (aka. column or pixel increment) describes the distance
+ * in bytes from one pixel to the next pixel (to the right) on the same row for
+ * the component plane. This can be negative.
+ *
+ * Each plane can be subsampled either vertically or horizontally by
+ * a power-of-two factor.
+ *
+ * The bit-depth of each component can be arbitrary, as long as the pixels are
+ * laid out on whole bytes, in native byte-order, using the most significant
+ * bits of each unit.
+ *
+ *
+ * generic planar layout object definition
+ *
+ */
+typedef struct generic_plane {
+    uint32_t *top_left;         /* pointer to the first byte of the top-left
+                                   pixel of the plane. */
+    int32_t component_id;       /* ID to represent  */
+    uint32_t aligned_width;     /* Aligned width  in pixels */
+    uint32_t aligned_height;    /* Aligned height in pixels*/
+    uint32_t size;              /* size in bytes*/
+    int32_t bits_per_component; /* bits allocated for the component in each
+                                   pixel. Must be a positive multiple of 8. */
+    int32_t bits_used;          /* number of the most significant bits used
+                                   in the format for this component.
+                                   Must be between 1 and bits_per_component */
+    int32_t h_increment;        /* horizontal increment */
+    int32_t v_increment;        /* vertical increment */
+    int32_t h_subsampling;      /* horizontal subsampling. Must be a positive
+                                   power of 2. */
+    int32_t v_subsampling;      /* vertical subsampling. Must be a positive
+                                   power of 2. */
+} generic_plane_t;
+
+
+typedef struct generic_buf_layout {
+    int pixel_format;                            /* the kind of pixel format */
+    uint32_t num_planes;                         /* number of planes
+                                                    0 for FLEX_FORMAT_INVALID */
+    generic_plane_t *planes[MAX_NUM_OF_PLANES];  /* a plane for each component,
+                                                    ordered in increasing
+                                                    component value order.
+                                                    E.g. FLEX_FORMAT_RGBA
+                                                    maps 0 -> R, 1 -> G, etc.
+                                                    Can be NULL for FLEX_FORMAT_INVALID */
+} generic_buf_layout_t;
+
+/**
+ * gbm device object definition
  *
  */
 struct gbm_device {
