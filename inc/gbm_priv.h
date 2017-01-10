@@ -96,6 +96,18 @@ extern "C" {
 
 #define GBM_METADATA_COLOR_SPACE_ITU_R_2020_FR   0x5
 
+
+/**
+ * These define the IGC value for the Metadata IGC entry
+ *
+ */
+#define GBM_METADATA_IGC_NONE   0x1
+
+#define GBM_METADATA_IGC_sRGB   0x2
+
+
+
+
 /**
  * Supported Perform API Operation Opcodes
  *
@@ -119,8 +131,6 @@ extern "C" {
 #define GBM_PERFORM_GET_BO_SIZE                     0x8 /*Query BO buffer size*/
 
 #define GBM_PERFORM_GET_BO_NAME                     0x9 /*Query BO buffer name*/
-
-#define GBM_PERFORM_GET_BO_GEM_HANDLE               0x10 /*Query gem handle associated with the BO  */
 
 #define GBM_PERFORM_IMPORT_BO_FROM_NAME             0x11 /*Import BO from specified name*/
 
@@ -381,9 +391,10 @@ typedef struct generic_buf_layout {
  *
  */
 struct gbm_device {
-   int fd;
-   const char *name;
-   unsigned int refcount;
+   int fd;                                        /*gbm device fd */
+   const char *name;                              /* gbm device name*/
+   unsigned refcount;                             /* used to track the gbm device open call
+                                                     reference*/
    void (*destroy)(struct gbm_device *gbm);
    int (*is_format_supported)(struct gbm_device *gbm,
                               uint32_t format,
@@ -404,32 +415,17 @@ struct gbm_device {
  * The Metadata structure whose buffer handle is associated with
  * gbm buffer object
  *
+ * The members of this structure are accessed by gbm perform API only
  */
 struct meta_data_t {
-
    uint32_t operation;          /* specific operation or state*/
    uint32_t interlaced;         /* video buffer scan */
    uint32_t s3d_format;         /* 3D video format supported */
-   uint32_t linear_format;      /* VENUS output buffer is linear for UBWC Interlaced video */
+   uint32_t linear_format;      /* Producer output buffer is linear for UBWC Interlaced video */
    uint32_t color_space;        /* color space specfics */
+   uint32_t map_secure_buffer;  /* Flag to represent SecureBuffer being used */
+   int      igc;                /* IGC value*/
    float    refresh_rate;       /* video referesh rate*/
-};
-
-
-/**
- * The YUV structure to be used for YUV plane query using Perform API
- *
- */
-struct ycbcr {
-    void *y;
-    void *cb;
-    void *cr;
-    size_t ystride;
-    size_t cstride;
-    size_t chroma_step;
-
-    /** reserved for future use, set to 0 by gralloc's (*lock_ycbcr)() */
-    uint32_t reserved[8];
 };
 
 
