@@ -80,9 +80,8 @@ static int
 msmgbm_bo_get_fd(struct gbm_bo *bo)
 {
 
-    struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(bo);
-    if(msm_gbm_bo!=NULL){
-        return msm_gbm_bo->device->fd;
+    if(bo!=NULL){
+        return bo->ion_fd;
     }
     else {
         fprintf(stderr,"%s(%d): NULL or Invalid bo pointer\n",
@@ -215,6 +214,28 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
 
         }
 
+        memset(&handle_data, 0, sizeof(handle_data));
+        handle_data.handle=msm_gbm_bo->ion_handle;
+
+        //Free ION Memory
+        if(msm_gbm_bo->ion_handle) {
+            //Free the ION Handle since we have the fd to deal with
+            if(ioctl(msm_gbm_bo->device->iondev_fd, ION_IOC_FREE, &handle_data)){
+                fprintf(stderr,"%s(%d): Failed to do ION_IOC_FREE  on BO Err:\n %s\n",
+                                                    __func__,__LINE__,strerror(errno));
+            }
+        }
+
+        memset(&handle_data, 0, sizeof(handle_data));
+        handle_data.handle=msm_gbm_bo->ion_mt_handle;
+
+        if(msm_gbm_bo->ion_mt_handle) {
+            //Free the ION Handle since we have the fd to deal with
+            if(ioctl(msm_gbm_bo->device->iondev_fd, ION_IOC_FREE, &handle_data)){
+                fprintf(stderr,"%s(%d): Failed to do ION_IOC_FREE  on BO Err:\n %s\n",
+                                                    __func__,__LINE__,strerror(errno));
+            }
+        }
 
         /*
          * Free the msm_gbo object
@@ -387,7 +408,8 @@ msmgbm_bo_create(struct gbm_device *gbm,
 
 
     //Check for Uncached buffer req
-    ionAllocData.flags|= (usage & GBM_BO_USAGE_UNCACHED_QTI)?0:ION_FLAG_CACHED;
+    //ionAllocData.flags|= (usage & GBM_BO_USAGE_UNCACHED_QCOM)?0:ION_FLAG_CACHED;
+    ionAllocData.flags=0;
     ionAllocData.len = size;
     ionAllocData.align = 4096; /*Page size */
 
@@ -476,6 +498,7 @@ msmgbm_bo_create(struct gbm_device *gbm,
     GBM_DBG_LOG(stderr,"%s(%d): Gem Handle for BO =:%p\n",
                             __func__,__LINE__,gem_handle);
 
+#if 0
 
     //Free the ION Handle since we have the fd to deal with
     if(ioctl(msm_dev->iondev_fd, ION_IOC_FREE, &handle_data)){
@@ -483,7 +506,7 @@ msmgbm_bo_create(struct gbm_device *gbm,
                                             __func__,__LINE__,strerror(errno));
         return NULL;
     }
-
+#endif
 
 
     /* To get ion_fd and gem handle for the metadata structure
@@ -568,6 +591,7 @@ msmgbm_bo_create(struct gbm_device *gbm,
     fprintf(stderr,"%s(%d): Gem Handle for Metadata =:%p\n",__func__,__LINE__,mt_gem_handle);
 
 
+#if 0
 
     //Free the ION Handle since we have the fd to deal with
     if(ioctl(msm_dev->iondev_fd, ION_IOC_FREE, &mt_handle_data)){
@@ -575,6 +599,8 @@ msmgbm_bo_create(struct gbm_device *gbm,
                                                         __func__,__LINE__,strerror(errno));
         return NULL;
     }
+
+#endif
 
 
     /*
@@ -594,8 +620,8 @@ msmgbm_bo_create(struct gbm_device *gbm,
     gbmbo->metadata_handle.u32 = mt_gem_handle;
     gbmbo->fbid =0;                                     //$ drmModeAddFB2 ?
     gbmbo->format = format;
-    gbmbo->width = aligned_width;                       //Aligned width
-    gbmbo->height= aligned_height;                      //Aligned height
+    gbmbo->width = width;                               //BO width
+    gbmbo->height= height;                              //BO height
     gbmbo->stride= aligned_width*Bpp;
     gbmbo->size = size;                                 // Calculated by qry_size
     gbmbo->usage_flags=usage;
@@ -610,6 +636,8 @@ msmgbm_bo_create(struct gbm_device *gbm,
     msm_gbmbo->size = size;
     msm_gbmbo->mt_size=mt_size;
     msm_gbmbo->magic = QCMAGIC;
+    msm_gbmbo->ion_handle=handle_data.handle;
+    msm_gbmbo->ion_mt_handle=mt_handle_data.handle;
 
     bo_handles[0] = gbmbo->handle.u32;
     pitches[0] = gbmbo->stride;
@@ -683,30 +711,25 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
                                                       void *buffer, uint32_t usage)
 {
     struct gbm_bo *imported_bo = NULL;
+    struct msmgbm_bo *msm_gbm_bo = NULL;
 
 #ifdef BUILD_HAS_WAYLAND_SUPPORT
     struct wl_resource* resource = NULL;
-    struct WaylandEglBufferInfo *buffer_info = NULL;
+    struct WaylandEglBufferInfo *buffer_info = buffer;
     struct gbm_device* gbm_dev = &(msm_dev->base);
 
-    resource = (struct wl_resource*)(buffer);
-    if (resource == NULL){
-        fprintf(stderr, "%s(%d): INVALID buffer\n",__func__,__LINE__);
-        return NULL;
-    }
-    buffer_info = wl_resource_get_user_data(resource);
-    if (buffer_info == NULL){
-        fprintf(stderr, "%s(%d): INVALID buffer\n",__func__,__LINE__);
-        return NULL;
-    }
+
 
     imported_bo = msmgbm_bo_import_from_name(gbm_dev, buffer_info->name);
+    msm_gbm_bo = to_msmgbm_bo(imported_bo);
     if (imported_bo != NULL) {
         imported_bo->format = buffer_info->format;
         imported_bo->height = buffer_info->height;
         imported_bo->width = buffer_info->width;
-        imported_bo->offset = buffer_info->offset0;
         imported_bo->stride = buffer_info->stride0;
+        imported_bo->size =(imported_bo->height)* (imported_bo->stride);
+        msm_gbm_bo->size=(imported_bo->width)* (imported_bo->stride);
+        fprintf(stderr,"mkavm: %s: size: %d \t width:%d\n",__FUNCTION__, imported_bo->size, imported_bo->width);
     }
 #else
     fprintf(stderr,"GBM_BO_IMPORT_WL_BUFFER not supported\n");
@@ -735,14 +758,19 @@ msmgbm_bo_import(struct gbm_device *gbm,
         return NULL;
     }
 
+    fprintf(stderr,"%s(%d):msmgbm_bo_import invoked\n",__func__,__LINE__);
+
      switch(type){
      case GBM_BO_IMPORT_FD:
+         fprintf(stderr,"%s(%d):msmgbm_bo_import_fd invoked\n",__func__,__LINE__);
          return msmgbm_bo_import_fd(msm_dev,buffer,usage);
          break;
      case GBM_BO_IMPORT_WL_BUFFER:
+         fprintf(stderr,"%s(%d):msmgbm_bo_import_wl_buffer invoked\n",__func__,__LINE__);
          return msmgbm_bo_import_wl_buffer(msm_dev,buffer,  usage);
          break;
      case GBM_BO_IMPORT_EGL_IMAGE:
+        fprintf(stderr,"%s(%d):msmgbm_bo_import_image invoked\n",__func__,__LINE__);
         return msmgbm_bo_import_egl_image(msm_dev,buffer, usage);
         break;
      default:
@@ -1365,6 +1393,7 @@ struct gbm_bo*  msmgbm_bo_import_from_name(struct gbm_device *dev, unsigned int 
     }
 
     gbmbo =  &msm_gbmbo->base;
+	gbmbo->ion_fd = fd;
     gbmbo->handle.u32 = gemimport_req.handle;
     gbmbo->bo_destroy = msmgbm_bo_destroy;
     gbmbo->bo_get_fd= msmgbm_bo_get_fd;
@@ -1397,7 +1426,7 @@ int msmgbm_bo_get_name(struct gbm_bo* bo)
     {
         memset(&drm_args, 0, sizeof(drm_args));
         drm_args.handle = msm_gbmbo->base.handle.u32;
-
+#if 0
         ret = ioctl(msm_gbmbo->device->fd, DRM_IOCTL_PRIME_HANDLE_TO_FD, &drm_args);
         if(ret)
         {
@@ -1405,7 +1434,8 @@ int msmgbm_bo_get_name(struct gbm_bo* bo)
                                                                     __func__,__LINE__,ret);
             return -1;
         }
-        msm_gbmbo->name = drm_args.fd;
+#endif
+        msm_gbmbo->name = bo->ion_fd;
     }
     return msm_gbmbo->name;
 }
@@ -1516,6 +1546,34 @@ int msmgbm_perform(int operation, ... )
                 res=msmgbm_bo_cpu_unmap(gbo);
             }
             break;
+        case GBM_PERFORM_GET_GPU_ADDR_FOR_BO:
+            {
+                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
+                uint64_t *gpu_addr= va_arg(args,uint64_t *);
+                struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
+
+                if(msm_gbm_bo!=NULL) {
+                    *gpu_addr=msm_gbm_bo->gpuaddr;
+                    res=GBM_ERROR_NONE;
+                }
+                else
+                    res=GBM_ERROR_BAD_VALUE;
+            }
+            break;
+        case GBM_PERFORM_SET_GPU_ADDR_FOR_BO:
+            {
+                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
+                uint64_t gpu_addr= va_arg(args,uint64_t);
+                struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
+
+                if(msm_gbm_bo!=NULL) {
+                    msm_gbm_bo->gpuaddr=gpu_addr;
+                    res=GBM_ERROR_NONE;
+                }
+                else
+                    res=GBM_ERROR_BAD_VALUE;
+            }
+            break;
         case GBM_PERFORM_GET_BO_SIZE:
             {
                 struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
@@ -1578,6 +1636,7 @@ int msmgbm_perform(int operation, ... )
             {
                 char *drm_dev_name= va_arg(args,char *);
                 strcpy(drm_dev_name, DRM_DEVICE_NAME);
+                res=GBM_ERROR_NONE;
             }
             break;
         case GBM_PERFORM_VALIDATE_DEVICE:

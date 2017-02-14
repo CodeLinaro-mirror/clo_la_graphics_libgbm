@@ -152,6 +152,10 @@ extern "C" {
 
 #define GBM_PERFORM_GET_RGB_DATA_ADDRESS            0x20 /*Query for RGB data base address*/
 
+#define GBM_PERFORM_SET_GPU_ADDR_FOR_BO             0x21 /*Set GPU addr */
+
+#define GBM_PERFORM_GET_GPU_ADDR_FOR_BO             0x22 /* Query GPU Addr */
+
 
 
 

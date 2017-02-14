@@ -103,6 +103,8 @@ struct msmgbm_bo {
    size_t mt_size;
    uint32_t current_state;
    uint32_t fbid;
+   int ion_handle;
+   int ion_mt_handle;
 };
 
 

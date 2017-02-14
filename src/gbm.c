@@ -254,7 +254,8 @@ gbm_bo_get_handle(struct gbm_bo *bo)
 
 /** Returns the file description of the buffer object
  *
- * \return The fd that the struct gbm_device was created with
+ * \param bo The buffer object
+ * \return Returns a file descriptor referring	to the underlying buffer
  */
 int
 gbm_bo_get_fd(struct gbm_bo *bo)
