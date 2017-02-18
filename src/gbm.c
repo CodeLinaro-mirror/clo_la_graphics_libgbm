@@ -1,13 +1,44 @@
-//******************************************************************************************************************************
-// Copyright (c) 2014 Qualcomm Technologies, Inc.  All Rights Reserved.
-// Qualcomm Technologies Proprietary and Confidential.
-//******************************************************************************************************************************
+//**************************************************************************************************
+// Copyright (c) 2017 Qualcomm Technologies, Inc.
+// All Rights Reserved.
+// Confidential and Proprietary - Qualcomm Technologies, Inc.
+//**************************************************************************************************
 
+/*
+ * Copyright © 2011 Intel Corporation
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice (including the next
+ * paragraph) shall be included in all copies or substantial portions of the
+ * Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT.  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+ * DEALINGS IN THE SOFTWARE.
+ *
+ * Authors:
+ *    Benjamin Franzke <benjaminfranzke@googlemail.com>
+ */
 #include <stdio.h>
 #include <stdint.h>
 #include <gbm.h>
-#include  <gbm_priv.h>
+#include <gbm_priv.h>
 
+/** Returns the file description for the gbm device
+ *
+ * \return The fd that the struct gbm_device was created with
+ */
 int
 gbm_device_get_fd(struct gbm_device *gbm_dev)
 {
@@ -20,6 +51,11 @@ gbm_device_get_fd(struct gbm_device *gbm_dev)
     }
 }
 
+/** Get the backend name for the given gbm device
+ *
+ * \return The backend name string - this belongs to the device and must not
+ * be freed
+ */
 const char *
 gbm_device_get_backend_name(struct gbm_device *gbm_dev)
 {
@@ -32,6 +68,18 @@ gbm_device_get_backend_name(struct gbm_device *gbm_dev)
     }
 }
 
+/** Test if a format is supported for a given set of usage flags.
+ *
+ * \param gbm The created buffer manager
+ * \param format The format to test
+ * \param usage A bitmask of the usages to test the format against
+ * \return 1 if the format is supported otherwise 0
+ *
+ * \sa enum gbm_bo_flags for the list of flags that the format can be
+ * tested against
+ *
+ * \sa enum gbm_bo_format for the list of formats
+ */
 int
 gbm_device_is_format_supported(struct gbm_device *gbm_dev,
                                unsigned int  format, unsigned int  usage)
@@ -45,6 +93,10 @@ gbm_device_is_format_supported(struct gbm_device *gbm_dev,
    }
 }
 
+/** Destroy the gbm device and free all resources associated with it.
+ *
+ * \param gbm The device created using gbm_create_device()
+ */
 void
 gbm_device_destroy(struct gbm_device *gbm_dev)
 {
@@ -61,12 +113,24 @@ gbm_device_destroy(struct gbm_device *gbm_dev)
     }
 }
 
+/** Create a gbm device for allocating buffers
+ *
+ * The file descriptor passed in is used by the backend to communicate with
+ * platform for allocating the memory. For allocations using DRI this would be
+ * the file descriptor returned when opening a device such as \c
+ * /dev/dri/card0
+ *
+ * \param fd The file descriptor for an backend specific device
+ * \return The newly created struct gbm_device. The resources associated with
+ * the device should be freed with gbm_device_destroy() when it is no longer
+ * needed. If the creation of the device failed NULL will be returned.
+ */
 struct gbm_device *
 gbm_create_device(int fd)
 {
-    struct gbm_backendpriv *backend =NULL;
+   struct gbm_backendpriv *backend =NULL;
    struct gbm_device *gbm_dev =NULL;
-   backend = msmgbm_get_priv();
+   backend = gbm_get_priv();
 
    if(backend == NULL) {
        fprintf(stderr,"%s(%d): No backend found, Device creation failed\n",__func__,__LINE__);
@@ -100,6 +164,12 @@ gbm_create_device(int fd)
    return gbm_dev;
 }
 
+/** Get the width of the buffer object
+ *
+ * \param bo The buffer object
+ * \return The width of the allocated buffer object
+ *
+ */
 unsigned int
 gbm_bo_get_width(struct gbm_bo *bo)
 {
@@ -112,6 +182,11 @@ gbm_bo_get_width(struct gbm_bo *bo)
     }
 }
 
+/** Get the height of the buffer object
+ *
+ * \param bo The buffer object
+ * \return The height of the allocated buffer object
+ */
 unsigned int
 gbm_bo_get_height(struct gbm_bo *bo)
 {
@@ -124,6 +199,14 @@ gbm_bo_get_height(struct gbm_bo *bo)
     }
 }
 
+/** Get the stride of the buffer object
+ *
+ * This is calculated by the backend when it does the allocation in
+ * gbm_bo_create()
+ *
+ * \param bo The buffer object
+ * \return The stride of the allocated buffer object in bytes
+ */
 unsigned int
 gbm_bo_get_stride(struct gbm_bo *bo)
 {
@@ -136,6 +219,13 @@ gbm_bo_get_stride(struct gbm_bo *bo)
     }
 }
 
+/** Get the format of the buffer object
+ *
+ * The format of the pixels in the buffer.
+ *
+ * \param bo The buffer object
+ * \return The format of buffer object, on of the GBM_FORMAT_* codes
+ */
 unsigned int
 gbm_bo_get_format(struct gbm_bo *bo)
 {
@@ -148,18 +238,24 @@ gbm_bo_get_format(struct gbm_bo *bo)
     }
 }
 
+/** Get the handle of the buffer object
+ *
+ * This is stored in the platform generic union gbm_bo_handle type. However
+ * the format of this handle is platform specific.
+ *
+ * \param bo The buffer object
+ * \return Returns the handle of the allocated buffer object
+ */
 union gbm_bo_handle
 gbm_bo_get_handle(struct gbm_bo *bo)
 {
-    if(bo!=NULL){
         return bo->handle;
-    }
-    //else {
-        //fprintf(stderr,"%s(%d): NULL or Invalid bo pointer\n",__func__,__LINE__);
-        //return 0;
-    //}
 }
 
+/** Returns the file description of the buffer object
+ *
+ * \return The fd that the struct gbm_device was created with
+ */
 int
 gbm_bo_get_fd(struct gbm_bo *bo)
 {
@@ -172,6 +268,19 @@ gbm_bo_get_fd(struct gbm_bo *bo)
     }
 }
 
+/** Write data into the buffer object
+ *
+ * If the buffer object was created with the GBM_BO_USE_WRITE flag,
+ * this function can used to write data into the buffer object.  The
+ * data is copied directly into the object and it's the responsiblity
+ * of the caller to make sure the data represents valid pixel data,
+ * according to the width, height, stride and format of the buffer object.
+ *
+ * \param bo The buffer object
+ * \param buf The data to write
+ * \param count The number of bytes to write
+ * \return Returns -1 on error, 0 otherwise
+ */
 int
 gbm_bo_write(struct gbm_bo *bo, const void *buf, size_t count)
 {
@@ -184,6 +293,11 @@ gbm_bo_write(struct gbm_bo *bo, const void *buf, size_t count)
     }
 }
 
+/** Get the gbm device used to create the buffer object
+ *
+ * \param bo The buffer object
+ * \return Returns the gbm device with which the buffer object was created
+ */
 struct gbm_device *
 gbm_bo_get_device(struct gbm_bo *bo)
 {
@@ -196,6 +310,13 @@ gbm_bo_get_device(struct gbm_bo *bo)
     }
 }
 
+/** Set the user data associated with a buffer object
+ *
+ * \param bo The buffer object
+ * \param data The data to associate to the buffer object
+ * \param destroy_user_data A callback (which may be %NULL) that will be
+ * called prior to the buffer destruction
+ */
 void
 gbm_bo_set_user_data(struct gbm_bo *bo, void *data,
                                 void (*destroy_user_data)(struct gbm_bo *, void *))
@@ -210,6 +331,14 @@ gbm_bo_set_user_data(struct gbm_bo *bo, void *data,
    return;
 }
 
+/** Get the user data associated with a buffer object
+ *
+ * \param bo The buffer object
+ * \return Returns the user data associated with the buffer object or %NULL
+ * if no data was associated with it
+ *
+ * \sa gbm_bo_set_user_data()
+ */
 void *
 gbm_bo_get_user_data(struct gbm_bo *bo)
 {
@@ -222,6 +351,12 @@ gbm_bo_get_user_data(struct gbm_bo *bo)
     }
 }
 
+/**
+ * Destroys the given buffer object and frees all resources associated with
+ * it.
+ *
+ * \param bo The buffer object
+ */
 void
 gbm_bo_destroy(struct gbm_bo *bo)
 {
@@ -238,6 +373,22 @@ gbm_bo_destroy(struct gbm_bo *bo)
     return;
 }
 
+/**
+ * Allocate a buffer object for the given dimensions
+ *
+ * \param gbm The gbm device returned from gbm_create_device()
+ * \param width The width for the buffer
+ * \param height The height for the buffer
+ * \param format The format to use for the buffer
+ * \param usage The union of the usage flags for this buffer
+ *
+ * \return A newly allocated buffer that should be freed with gbm_bo_destroy()
+ * when no longer needed. If an error occurs during allocation %NULL will be
+ * returned.
+ *
+ * \sa enum gbm_bo_format for the list of formats
+ * \sa enum gbm_bo_flags for the list of usage flags
+ */
 struct gbm_bo *
 gbm_bo_create(struct gbm_device *gbm_dev,
               uint32_t width, uint32_t height,
@@ -257,6 +408,30 @@ gbm_bo_create(struct gbm_device *gbm_dev,
     }
 }
 
+/**
+ * Create a gbm buffer object from an foreign object
+ *
+ * This function imports a foreign object and creates a new gbm bo for it.
+ * This enabled using the foreign object with a display API such as KMS.
+ * Currently two types of foreign objects are supported, indicated by the type
+ * argument:
+ *
+ *   GBM_BO_IMPORT_WL_BUFFER
+ *   GBM_BO_IMPORT_EGL_IMAGE
+ *
+ * The the gbm bo shares the underlying pixels but its life-time is
+ * independent of the foreign object.
+ *
+ * \param gbm The gbm device returned from gbm_create_device()
+ * \param gbm The type of object we're importing
+ * \param gbm Pointer to the external object
+ * \param usage The union of the usage flags for this buffer
+ *
+ * \return A newly allocated buffer object that should be freed with
+ * gbm_bo_destroy() when no longer needed.
+ *
+ * \sa enum gbm_bo_flags for the list of usage flags
+ */
 struct gbm_bo *
 gbm_bo_import(struct gbm_device *gbm_dev,
               uint32_t type, void *buffer, uint32_t usage)
@@ -270,6 +445,20 @@ gbm_bo_import(struct gbm_device *gbm_dev,
     }
 }
 
+/**
+ * Allocate a surface object
+ *
+ * \param gbm The gbm device returned from gbm_create_device()
+ * \param width The width for the surface
+ * \param height The height for the surface
+ * \param format The format to use for the surface
+ *
+ * \return A newly allocated surface that should be freed with
+ * gbm_surface_destroy() when no longer needed. If an error occurs
+ * during allocation %NULL will be returned.
+ *
+ * \sa enum gbm_bo_format for the list of formats
+ */
 struct gbm_surface *
 gbm_surface_create(struct gbm_device *gbm_dev,
                    uint32_t width, uint32_t height,
@@ -284,6 +473,15 @@ gbm_surface_create(struct gbm_device *gbm_dev,
     }
 }
 
+/**
+ * Destroys the given surface and frees all resources associated with
+ * it.
+ *
+ * All buffers locked with gbm_surface_lock_front_buffer() should be
+ * released prior to calling this function.
+ *
+ * \param surf The surface
+ */
 void
 gbm_surface_destroy(struct gbm_surface *gbm_surf)
 {
@@ -296,6 +494,27 @@ gbm_surface_destroy(struct gbm_surface *gbm_surf)
     return;
 }
 
+/**
+ * Lock the surface's current front buffer
+ *
+ * Lock rendering to the surface's current front buffer until it is
+ * released with gbm_surface_release_buffer().
+ *
+ * This function must be called exactly once after calling
+ * eglSwapBuffers.  Calling it before any eglSwapBuffer has happened
+ * on the surface or two or more times after eglSwapBuffers is an
+ * error.  A new bo representing the new front buffer is returned.  On
+ * multiple invocations, all the returned bos must be released in
+ * order to release the actual surface buffer.
+ *
+ * \param surf The surface
+ *
+ * \return A buffer object that should be released with
+ * gbm_surface_release_buffer() when no longer needed.  The implementation
+ * is free to reuse buffers released with gbm_surface_release_buffer() so
+ * this bo should not be destroyed using gbm_bo_destroy().  If an error
+ * occurs this function returns %NULL.
+ */
 struct gbm_bo *
 gbm_surface_lock_front_buffer(struct gbm_surface *gbm_surf)
 {
@@ -308,6 +527,18 @@ gbm_surface_lock_front_buffer(struct gbm_surface *gbm_surf)
     }
 }
 
+/**
+ * Release a locked buffer obtained with gbm_surface_lock_front_buffer()
+ *
+ * Returns the underlying buffer to the gbm surface.  Releasing a bo
+ * will typically make gbm_surface_has_free_buffer() return 1 and thus
+ * allow rendering the next frame, but not always. The implementation
+ * may choose to destroy the bo immediately or reuse it, in which case
+ * the user data associated with it is unchanged.
+ *
+ * \param surf The surface
+ * \param bo The buffer object
+ */
 void
 gbm_surface_release_buffer(struct gbm_surface *gbm_surf, struct gbm_bo *bo)
 {
@@ -320,6 +551,22 @@ gbm_surface_release_buffer(struct gbm_surface *gbm_surf, struct gbm_bo *bo)
     return;
 }
 
+/**
+ * Return whether or not a surface has free (non-locked) buffers
+ *
+ * Before starting a new frame, the surface must have a buffer
+ * available for rendering.  Initially, a gbm surface will have a free
+ * buffer, but after one of more buffers have been locked (\sa
+ * gbm_surface_lock_front_buffer()), the application must check for a
+ * free buffer before rendering.
+ *
+ * If a surface doesn't have a free buffer, the application must
+ * return a buffer to the surface using gbm_surface_release_buffer()
+ * and after that, the application can query for free buffers again.
+ *
+ * \param surf The surface
+ * \return 1 if the surface has free buffers, 0 otherwise
+ */
 int
 gbm_surface_has_free_buffers(struct gbm_surface *gbm_surf)
 {
