@@ -700,10 +700,6 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     return gbmbo;
 }
 
-
-#ifdef BUILD_HAS_WAYLAND_SUPPORT
-#include <wayland-server.h>
-#endif
 struct WaylandEglBufferInfo
 {
 	uint32_t    name;          ///< Global name of the buffer
@@ -727,11 +723,8 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
     struct msmgbm_bo *msm_gbm_bo = NULL;
 
 #ifdef BUILD_HAS_WAYLAND_SUPPORT
-    struct wl_resource* resource = NULL;
     struct WaylandEglBufferInfo *buffer_info = buffer;
     struct gbm_device* gbm_dev = &(msm_dev->base);
-
-
 
     imported_bo = msmgbm_bo_import_from_name(gbm_dev, buffer_info->name);
     msm_gbm_bo = to_msmgbm_bo(imported_bo);
