@@ -703,8 +703,21 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
 
 #ifdef BUILD_HAS_WAYLAND_SUPPORT
 #include <wayland-server.h>
-#include "waylandeglbufferinfo.h"
 #endif
+struct WaylandEglBufferInfo
+{
+	uint32_t    name;          ///< Global name of the buffer
+	uint32_t    width;         ///< Buffer width
+	uint32_t    height;        ///< Buffer height
+	uint32_t    format;        ///< Buffer format
+	uint32_t    offset0;       ///< Buffer offset of plane 0
+	uint32_t    stride0;       ///< Buffer stride of plane 0
+	uint32_t    offset1;       ///< Buffer offset of plane 1
+	uint32_t    stride1;       ///< Buffer stride of plane 1
+	uint32_t    offset2;       ///< Buffer offset of plane 2
+	uint32_t    stride2;       ///<	Buffer stride of plane 2
+	void*       pPrivateData;  ///< Graphics stack's private data
+};
 
 struct gbm_bo *
 msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
