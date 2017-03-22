@@ -2,11 +2,11 @@ libsdir = $(prefix)/lib
 
 
 AM_CFLAGS = -Wundef -Wstrict-prototypes -Wno-trigraphs
-AM_CFLAGS+= -I./inc -I$(WORKSPACE)/adreno200/opengl/esx/eglsubdrivers/wayland
+AM_CFLAGS+= -I./inc
 AM_CFLAGS+= -DGBM_DEBUG -DALLOCATE_SURFACE_BO_AT_CREATION -DBUILD_HAS_WAYLAND_SUPPORT
 
 AM_CPPFLAGS = -Wundef -Wstrict-prototypes -Wno-trigraphs
-AM_CPPFLAGS+= -I./inc -I$(WORKSPACE)/adreno200/opengl/esx/eglsubdrivers/wayland
+AM_CPPFLAGS+= -I./inc
 AM_CPPFLAGS+= -DGBM_DEBUG -DALLOCATE_SURFACE_BO_AT_CREATION -DBUILD_HAS_WAYLAND_SUPPORT
 
 libs_LTLIBRARIES  = libgbm.la
