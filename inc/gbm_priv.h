@@ -81,7 +81,6 @@ extern "C" {
 
 #define GBM_METADATA_SET_S3DFORMAT            0x00000040 /*Param type to set S3D format field*/
 
-
 /**
  * These define the color space value for the Metadata Color space entry
  *
@@ -179,6 +178,14 @@ extern "C" {
 
 #define GBM_ERROR_UNSUPPORTED                    0x7
 
+/**
+* Custom import type define
+* In case there are more enums added to GBM import,
+* they'd be in sequential order.To avoid conflicts it's
+* best to have an unused range ... 0x4FFF and decremented
+* if we have any more imports added
+*/
+#define GBM_BO_IMPORT_GBM_BUF_TYPE              0x4FFF
 
 /**
  * Custom 4CC Modifiers
@@ -382,7 +389,7 @@ typedef struct generic_buf_layout {
     int pixel_format;                            /* the kind of pixel format */
     uint32_t num_planes;                         /* number of planes
                                                     0 for FLEX_FORMAT_INVALID */
-    generic_plane_t *planes[MAX_NUM_OF_PLANES];  /* a plane for each component,
+    generic_plane_t planes[MAX_NUM_OF_PLANES];  /* a plane for each component,
                                                     ordered in increasing
                                                     component value order.
                                                     E.g. FLEX_FORMAT_RGBA
@@ -414,7 +421,6 @@ struct gbm_device {
                                          uint32_t format, uint32_t flags);
 };
 
-
 /**
  * The Metadata structure whose buffer handle is associated with
  * gbm buffer object
@@ -431,7 +437,6 @@ struct meta_data_t {
    int      igc;                /* IGC value*/
    float    refresh_rate;       /* video referesh rate*/
 };
-
 
 /**
  * The allocated gbm buffer object.
@@ -476,6 +481,19 @@ struct gbm_surface {
    int (*surface_has_free_buffers)(struct gbm_surface *surface);
    void (*surface_destroy)(struct gbm_surface *surface);
    struct gbm_bo* (*surface_lock_front_buffer)(struct gbm_surface *surface);
+};
+
+
+/**
+ * The gbm buffer data object used by the import fd API.
+ *
+ */
+struct gbm_buf_info {
+   int fd;                 /* ion fd */
+   int metadata_fd;        /* ion metadata fd*/
+   uint32_t width;         /* width of surface in pixels */
+   uint32_t height;        /* height of surface in pixels */
+   uint32_t format;        /* pixel format*/
 };
 
 
