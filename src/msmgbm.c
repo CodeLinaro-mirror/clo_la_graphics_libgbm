@@ -375,6 +375,8 @@ msmgbm_bo_create(struct gbm_device *gbm,
         Bpp = GetFormatBpp(format);
     else
     {
+        fprintf(stderr,"%s(%d): Format (0x%x) not supported\n",
+                                                __func__,__LINE__,format);
         return NULL;
     }
 
@@ -642,7 +644,6 @@ msmgbm_bo_create(struct gbm_device *gbm,
 
 
 //$As a part of import do we need to support metadata imports as well?
-
 struct gbm_bo *
 msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
                                                       void *buffer, uint32_t usage)
@@ -650,22 +651,44 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     struct gbm_bo *gbmbo = NULL;
     struct msmgbm_bo *msm_gbmbo = NULL;
     struct drm_prime_handle gemimport_req;
-    int fd = (int)buffer;
+    struct drm_prime_handle mtdadta_gemimport_req;
+    struct gbm_import_fd_data *buffer_info = (struct gbm_import_fd_data *)buffer;
+    struct gbm_device* gbm_dev = &(msm_dev->base);
+    struct gbm_bufdesc bufdesc;
     int ret = 0;
+    int Bpp=0;
+    unsigned int size=0;
+    unsigned int aligned_width;
+    unsigned int aligned_height;
+
+    if (buffer_info == NULL){
+        fprintf(stderr, "%s(%d): INVALID buffer_info\n",__func__,__LINE__);
+        return NULL;
+    }
 
     if(msm_dev == NULL){
         fprintf(stderr,"%s(%d): INVALID Device pointer\n",__func__,__LINE__);
         return NULL;
     }
 
-    if(fd <=0)
+    if(buffer_info->fd < 0)
     {
-        fprintf(stderr,"%s(%d): INVALID File descriptor(%d)\n",__func__,__LINE__, fd);
+        fprintf(stderr,"%s(%d): INVALID File descriptor(%d)\n",__func__,__LINE__, buffer_info->fd);
         return NULL;
     }
 
+    if(1 == IsFormatSupported(buffer_info->format))
+        Bpp = GetFormatBpp(buffer_info->format);
+    else
+    {
+        fprintf(stderr,"%s(%d): Format (0x%x) not supported\n",
+                                            __func__,__LINE__,buffer_info->format);
+        return NULL;
+    }
+
+    /* Import the gem handle for image BO */
     memset(&gemimport_req, 0, sizeof(gemimport_req));
-    gemimport_req.fd = fd;
+    gemimport_req.fd = buffer_info->fd;
 
     ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &gemimport_req);
 
@@ -675,6 +698,20 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
+    memset(&mtdadta_gemimport_req, 0, sizeof(mtdadta_gemimport_req));
+
+    //Initialize the helper structure
+    bufdesc.Width=buffer_info->width;
+    bufdesc.Height=buffer_info->height;
+    bufdesc.Format=buffer_info->format;
+    bufdesc.Usage=usage;
+
+    /*Query the size*/
+    /*Currently by default we query the aligned dimensions from
+      adreno utils*/
+    qry_aligned_wdth_hght(&bufdesc, &aligned_width,&aligned_height);
+    size=qry_size(&bufdesc,aligned_width,aligned_height);
+
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
     if (msm_gbmbo == NULL) {
@@ -682,62 +719,153 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
-    gbmbo =  &msm_gbmbo->base;
-    gbmbo->handle.u32 = gemimport_req.handle;
-    gbmbo->usage_flags=usage;
-    gbmbo->bo_destroy = msmgbm_bo_destroy;
-    gbmbo->bo_get_fd= msmgbm_bo_get_fd;
+    gbmbo                = &msm_gbmbo->base;
+    gbmbo->ion_fd        = buffer_info->fd;
+    gbmbo->ion_metadata_fd = -1;
+    gbmbo->handle.u32    = gemimport_req.handle;
+    gbmbo->usage_flags   = usage;
+    gbmbo->format        = buffer_info->format;
+    gbmbo->width         = buffer_info->width;
+    gbmbo->height        = buffer_info->height;
+    gbmbo->stride        = Bpp*aligned_width;
+    gbmbo->size          = size;
+    gbmbo->bo_destroy    = msmgbm_bo_destroy;
+    gbmbo->bo_get_fd     = msmgbm_bo_get_fd;
     gbmbo->bo_get_device = msmgbm_bo_get_device;
-    gbmbo->bo_write = msmgbm_bo_write;
-    msm_gbmbo->device = msm_dev;
-    msm_gbmbo->current_state =  GBM_BO_STATE_FREE;
-    msm_gbmbo->magic = QCMAGIC;
+    gbmbo->bo_write      = msmgbm_bo_write;
+    msm_gbmbo->device    = msm_dev;
+    msm_gbmbo->current_state   =  GBM_BO_STATE_FREE;
+    gbmbo->metadata_handle.u32 = NULL;
+    msm_gbmbo->size      = size;
+    msm_gbmbo->magic     = QCMAGIC;
 
     return gbmbo;
-}
 
-struct WaylandEglBufferInfo
-{
-    uint32_t    name;          ///< Global name of the buffer
-    uint32_t    width;         ///< Buffer width
-    uint32_t    height;        ///< Buffer height
-    uint32_t    format;        ///< Buffer format
-    uint32_t    offset0;       ///< Buffer offset of plane 0
-    uint32_t    stride0;       ///< Buffer stride of plane 0
-    uint32_t    offset1;       ///< Buffer offset of plane 1
-    uint32_t    stride1;       ///< Buffer stride of plane 1
-    uint32_t    offset2;       ///< Buffer offset of plane 2
-    uint32_t    stride2;       ///< Buffer stride of plane 2
-    void*       pPrivateData;  ///< Graphics stack's private data
-};
+}
 
 struct gbm_bo *
 msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
                                                       void *buffer, uint32_t usage)
 {
-    struct gbm_bo *imported_bo = NULL;
-    struct msmgbm_bo *msm_gbm_bo = NULL;
-
-#ifdef BUILD_HAS_WAYLAND_SUPPORT
-    struct WaylandEglBufferInfo *buffer_info = buffer;
+    struct gbm_bo *gbmbo = NULL;
+    struct msmgbm_bo *msm_gbmbo = NULL;
+    struct drm_prime_handle gemimport_req;
+    struct drm_prime_handle mtdadta_gemimport_req;
+    struct wl_resource* resource = NULL;
+    struct gbm_buf_info *buffer_info = NULL;
     struct gbm_device* gbm_dev = &(msm_dev->base);
+    struct gbm_bufdesc bufdesc;
+    int ret = 0;
+    int Bpp=0;
+    unsigned int size=0;
+    unsigned int aligned_width;
+    unsigned int aligned_height;
 
-    imported_bo = msmgbm_bo_import_from_name(gbm_dev, buffer_info->name);
-    msm_gbm_bo = to_msmgbm_bo(imported_bo);
-    if (imported_bo != NULL) {
-        imported_bo->format = buffer_info->format;
-        imported_bo->height = buffer_info->height;
-        imported_bo->width = buffer_info->width;
-        imported_bo->stride = buffer_info->stride0;
-        imported_bo->size =(imported_bo->height)* (imported_bo->stride);
-        msm_gbm_bo->size=(imported_bo->width)* (imported_bo->stride);
-        fprintf(stderr,"mkavm: %s: size: %d \t width:%d\n",__FUNCTION__, imported_bo->size, imported_bo->width);
+
+    resource = (struct wl_resource*)(buffer);
+    if (resource == NULL){
+        fprintf(stderr, "%s(%d): INVALID buffer_info\n",__func__,__LINE__);
+        return NULL;
     }
-#else
-    fprintf(stderr,"GBM_BO_IMPORT_WL_BUFFER not supported\n");
-#endif
 
-    return imported_bo;
+    if(msm_dev == NULL){
+        fprintf(stderr,"%s(%d): INVALID Device pointer\n",__func__,__LINE__);
+        return NULL;
+    }
+
+    buffer_info = wl_resource_get_user_data(resource);
+    if (buffer_info == NULL){
+        fprintf(stderr, "%s(%d): INVALID buffer\n",__func__,__LINE__);
+        return NULL;
+    }
+
+    if(buffer_info->fd < 0)
+    {
+        fprintf(stderr,"%s(%d): INVALID File descriptor(%d)\n",__func__,__LINE__, buffer_info->fd);
+        return NULL;
+    }
+
+    if(1 == IsFormatSupported(buffer_info->format))
+        Bpp = GetFormatBpp(buffer_info->format);
+    else
+    {
+        fprintf(stderr,"%s(%d): Format (0x%x) not supported\n",
+                                                __func__,__LINE__,buffer_info->format);
+        return NULL;
+    }
+
+    /* Import the gem handle for image BO */
+    memset(&gemimport_req, 0, sizeof(gemimport_req));
+    gemimport_req.fd = buffer_info->fd;
+
+    ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &gemimport_req);
+
+    if (ret != 0){
+        fprintf(stderr,"%s(%d): PRIME FD to Handle failed on device(%x), error = %d\n",
+                                                            __func__,__LINE__,msm_dev,ret);
+        return NULL;
+    }
+
+    memset(&mtdadta_gemimport_req, 0, sizeof(mtdadta_gemimport_req));
+
+    if(buffer_info->metadata_fd < 0)
+        fprintf(stderr,"%s(%d): INVALID Metadata File descriptor provided(%d)\n",__func__,__LINE__, buffer_info->metadata_fd);
+    else
+    {
+
+        /* Import the gem handle for metadata BO */
+        mtdadta_gemimport_req.fd = buffer_info->metadata_fd;
+
+        ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &mtdadta_gemimport_req);
+
+        if (ret != 0){
+            fprintf(stderr,"%s(%d): PRIME FD to Handle failed on device(%x), error = %d\n",
+                                                                __func__,__LINE__,msm_dev,ret);
+            return NULL;
+        }
+    }
+
+    //Initialize the helper structure
+    bufdesc.Width=buffer_info->width;
+    bufdesc.Height=buffer_info->height;
+    bufdesc.Format=buffer_info->format;
+    bufdesc.Usage=usage;
+
+    /*Query the size*/
+    /*Currently by default we query the aligned dimensions from
+      adreno utils*/
+    qry_aligned_wdth_hght(&bufdesc, &aligned_width,&aligned_height);
+    size=qry_size(&bufdesc,aligned_width,aligned_height);
+
+    msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
+
+    if (msm_gbmbo == NULL) {
+        fprintf(stderr,"%s(%d): Unable to allocate BO OoM\n",__func__,__LINE__);
+        return NULL;
+    }
+
+    gbmbo                = &msm_gbmbo->base;
+    gbmbo->ion_fd        = buffer_info->fd;
+    gbmbo->ion_metadata_fd = buffer_info->metadata_fd;
+    gbmbo->handle.u32    = gemimport_req.handle;
+    gbmbo->usage_flags   = usage;
+    gbmbo->format        = buffer_info->format;
+    gbmbo->width         = buffer_info->width;
+    gbmbo->height        = buffer_info->height;
+    gbmbo->stride        = Bpp*aligned_width;
+    gbmbo->size          = size;
+    gbmbo->bo_destroy    = msmgbm_bo_destroy;
+    gbmbo->bo_get_fd     = msmgbm_bo_get_fd;
+    gbmbo->bo_get_device = msmgbm_bo_get_device;
+    gbmbo->bo_write      = msmgbm_bo_write;
+    msm_gbmbo->device    = msm_dev;
+    msm_gbmbo->current_state   =  GBM_BO_STATE_FREE;
+    gbmbo->metadata_handle.u32 = mtdadta_gemimport_req.handle;
+    msm_gbmbo->size      = size;
+    msm_gbmbo->magic     = QCMAGIC;
+
+    return gbmbo;
+
 }
 
 struct gbm_bo *
@@ -788,6 +916,8 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
         Bpp = GetFormatBpp(buffer_info->format);
     else
     {
+        fprintf(stderr,"%s(%d): Format (0x%x) not supported\n",
+                                                    __func__,__LINE__,buffer_info->format);
         return NULL;
     }
 
