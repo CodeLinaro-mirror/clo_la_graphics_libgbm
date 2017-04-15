@@ -20,7 +20,6 @@
 #endif
 
 namespace msm_gbm {
-
 /**
  * Function to query if CPU access usage flags are set
  * @return    : true/false
@@ -46,8 +45,6 @@ bool cpu_can_wr(int prod_usage);
  */
 uint32_t get_bpp_for_uncmprsd_rgb_fmt(int format) ;
 
-
-
 class platform_wrap {
  public:
   platform_wrap();
@@ -64,19 +61,19 @@ class platform_wrap {
    * @return   true/
    *           false
    */
-  bool is_ubwc_enbld(int format, int prod_usage,int cons_usage);
+  bool is_ubwc_enbld(int format, int prod_usage, int cons_usage);
   /**
    * Function to query MacroTile support
    * @return   true/
    *           false
    */
-  bool is_mcro_tile_enbld(int format, int prod_usage,int cons_usage);
+  bool is_mcro_tile_enbld(int format, int prod_usage, int cons_usage);
   /**
    * Function to query the UBWC Enabled Buffer Size
    * @return   size on success
    *           0 on fail
    */
-  unsigned int get_ubwc_size(int width, int height, int format, unsigned int alignedw,unsigned int alignedh);
+  unsigned int get_ubwc_size(int width, int height, int format, unsigned int alignedw, unsigned int alignedh);
   /**
    * Helper Function to query the UBWC Enabled Buffer Size
    * @return   size on success
@@ -112,7 +109,7 @@ class platform_wrap {
    *            aligned_h
    */
   void get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int *aligned_w,
-                                          unsigned int *aligned_h);
+                                      unsigned int *aligned_h);
 
   /**
    * Function to get  size aligned width and height depending on the underlying GPU/Video platform
@@ -125,7 +122,7 @@ class platform_wrap {
    * @return    size of the buffer
    */
    unsigned int get_size(int format, int width, int height, int usage,
-                                  int alignedw,int alignedh);
+                             int alignedw, int alignedh);
 
   /**
    * Function to get  aligned width and height for YUV format
@@ -137,14 +134,14 @@ class platform_wrap {
    *
    */
     void get_yuv_ubwc_wdth_hght(int width, int height, int format,
-                                            unsigned int *aligned_w,unsigned int *aligned_h);
+                                          unsigned int *aligned_w, unsigned int *aligned_h);
 
  private:
   bool gpu_support_macrotile = false;
   bool display_support_macrotile = false;
   adreno_mem_info *adreno_helper_ = NULL;
-};
 
+};
 
 extern "C" {
     /**
@@ -152,14 +149,14 @@ extern "C" {
     * @return    aligned_w
     *            aligned_h
     */
-    void qry_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int *alignedw,unsigned int *alignedh);
+    void qry_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int *alignedw, unsigned int *alignedh);
 
     /**
      * C wrapper Function to query size based on format from the platform wrapper
      * @return    : size
      *
      */
-    unsigned int qry_size(gbm_bufdesc *desc, unsigned int alignedw,unsigned int alignedh);
+    unsigned int qry_size(gbm_bufdesc *desc, unsigned int alignedw, unsigned int alignedh);
 
     /**
      * C wrapper Function to delete platform wrapper object
@@ -175,9 +172,7 @@ extern "C" {
      */
     bool platform_wrap_instnce(void);
 
-
 }
-
 
 }  // namespace msm_gbm
 

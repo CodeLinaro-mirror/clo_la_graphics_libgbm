@@ -1,11 +1,11 @@
 libsdir = $(prefix)/lib
 
 
-AM_CFLAGS = -Wundef -Wstrict-prototypes -Wno-trigraphs
+AM_CFLAGS = -Wundef -Wstrict-prototypes -Wno-trigraphs -std=c++11
 AM_CFLAGS+= -I./inc
 AM_CFLAGS+= -DGBM_DEBUG -DALLOCATE_SURFACE_BO_AT_CREATION -DBUILD_HAS_WAYLAND_SUPPORT -DVENUS_COLOR_FORMAT
 
-AM_CPPFLAGS = -Wundef -Wstrict-prototypes -Wno-trigraphs
+AM_CPPFLAGS = -Wundef -Wstrict-prototypes -Wno-trigraphs -std=c++11
 AM_CPPFLAGS+= -I./inc
 AM_CPPFLAGS+= -DGBM_DEBUG -DALLOCATE_SURFACE_BO_AT_CREATION -DBUILD_HAS_WAYLAND_SUPPORT -DVENUS_COLOR_FORMAT
 
@@ -16,4 +16,5 @@ libgbm_la_LDFLAGS = -shared -avoid-version -lm -ldl -lwayland-server -lwayland-c
 libgbm_la_SOURCES = src/gbm.c \
                     src/msmgbm.c \
                     src/msmgbm_platform_wrapper.cpp \
-                    src/msmgbm_adreno_utils.cpp
+                    src/msmgbm_adreno_utils.cpp \
+                    src/msmgbm_mapper.cpp

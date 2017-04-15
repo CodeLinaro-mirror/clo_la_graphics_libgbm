@@ -12,6 +12,7 @@
 #include <stdarg.h>
 #include <stdbool.h>
 #include <errno.h>
+#include <pthread.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/mman.h>
@@ -42,6 +43,43 @@
 //Global variables
 int g_debug_level=LOG_INFO;
 
+//Global Variables
+static pthread_mutex_t mutex_obj = PTHREAD_MUTEX_INITIALIZER;
+static inline void lock_init(void)
+{
+    if(pthread_mutex_init(&mutex_obj, NULL))
+    {
+        LOG(LOG_ERR,"Failed to init Mutex\n %s\n",strerror(errno));
+        return NULL;
+    }
+
+}
+static inline void lock(void)
+{
+    if(pthread_mutex_lock(&mutex_obj))
+    {
+        LOG(LOG_ERR,"Failed to lock Mutex\n %s\n",strerror(errno));
+        return NULL;
+    }
+
+}
+static inline void unlock(void)
+{
+    if(pthread_mutex_unlock(&mutex_obj))
+    {
+        LOG(LOG_ERR,"Failed to un lock Mutex\n %s\n",strerror(errno));
+        return NULL;
+    }
+
+}
+
+static inline void lock_destroy(void)
+{
+    if(pthread_mutex_destroy(&mutex_obj))
+        LOG(LOG_ERR,"Failed to init Mutex\n %s\n",strerror(errno));
+
+}
+
 //ION Helper Functions
 int ion_open(void)
 {
@@ -50,8 +88,6 @@ int ion_open(void)
         LOG(LOG_ERR, "open /dev/ion failed!\n %s\n",strerror(errno));
     return fd;
 }
-
-
 
 static inline
 struct msmgbm_device * to_msmgbm_device(struct gbm_device *dev)
@@ -70,7 +106,6 @@ struct msmgbm_surface * to_msmgbm_surface(struct gbm_surface*surf)
 {
     return (struct msmgbm_surface *)surf;
 }
-
 
 static int
 msmgbm_bo_get_fd(struct gbm_bo *bo)
@@ -139,7 +174,6 @@ msmgbm_bo_write(struct gbm_bo *bo, const void *buf, size_t count)
     return -1;
 }
 
-
 static void
 msmgbm_bo_destroy(struct gbm_bo *bo)
 {
@@ -160,60 +194,43 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
         if((msm_gbm_bo->cpuaddr != NULL)||(msm_gbm_bo->mt_cpuaddr != NULL))
             ret = msmgbm_bo_cpu_unmap(bo);
 
-        if(ret)
-            LOG(LOG_ERR,"msmgbm_bo_cpu_unmap failed\n");
-        /*
-         * Close the fd's for both BO and Metadata
-         */
-        if(bo->ion_fd >= 0){
-            if(close(bo->ion_fd))
-                LOG(LOG_ERR,"Failed to Close bo->ion_fd=%d\n %s\n",bo->ion_fd,
-                                                              strerror(errno));
-        }
-
-        if(bo->ion_metadata_fd >= 0){
-            if(close(bo->ion_metadata_fd))
-                LOG(LOG_ERR,"Failed to Close bo->ion_metadata_fd=%d\n %s\n",
-                                           bo->ion_metadata_fd,strerror(errno));
-        }
-
-        /*
-         * Close the GEM handle for both the BO buffer and Metadata
-         */
-        memset(&gem_close, 0, sizeof(gem_close));
-        if(bo->handle.u32){
-            gem_close.handle=bo->handle.u32;
-            if(ioctl(msm_gbm_bo->device->fd,DRM_IOCTL_GEM_CLOSE,&gem_close))
-                LOG(LOG_ERR,"Failed to Close GEM Handle for BO=%p\n%s\n",
-                                              bo->handle.u32,strerror(errno));
-        }
-
-        memset(&gem_close, 0, sizeof(gem_close));
-        if(bo->metadata_handle.u32){
-            gem_close.handle=bo->metadata_handle.u32;
-            if(ioctl(msm_gbm_bo->device->fd,DRM_IOCTL_GEM_CLOSE,&gem_close))
-                LOG(LOG_ERR,"Failed to Close GEM Meta Handle for BO=%p\n%s\n",
-                                              bo->metadata_handle.u32,strerror(errno));
-        }
-
-        memset(&handle_data, 0, sizeof(handle_data));
-        handle_data.handle=msm_gbm_bo->ion_handle;
-
-        //Free ION Memory
-        if(msm_gbm_bo->ion_handle > 0) {
-            //Free the ION Handle since we have the fd to deal with
-            if(ioctl(msm_gbm_bo->device->iondev_fd, ION_IOC_FREE, &handle_data)){
-                LOG(LOG_ERR,"Failed to do ION_IOC_FREE  on BO Err:\n %s\n",strerror(errno));
+         //Delete the Map entries if any
+        if(decr_refcnt(bo->ion_fd))
+        {
+            /*
+             * Close the fd's for both BO and Metadata
+             */
+            if(bo->ion_fd >= 0){
+                if(close(bo->ion_fd))
+                    LOG(LOG_ERR,"Failed to Close bo->ion_fd=%d\n%s\n",
+                                             bo->ion_fd,strerror(errno));
             }
-        }
 
-        memset(&handle_data, 0, sizeof(handle_data));
-        handle_data.handle=msm_gbm_bo->ion_mt_handle;
 
-        if(msm_gbm_bo->ion_mt_handle > 0) {
-            //Free the ION Handle since we have the fd to deal with
-            if(ioctl(msm_gbm_bo->device->iondev_fd, ION_IOC_FREE, &handle_data)){
-                LOG(LOG_ERR,"Failed to do ION_IOC_FREE  on Meta BO Err:\n %s\n",strerror(errno));
+            if(bo->ion_metadata_fd >= 0){
+                if(close(bo->ion_metadata_fd))
+                    LOG(LOG_ERR,"Failed to Close bo->ion_metadata_fd=%d\n %s\n",
+                                           bo->ion_metadata_fd,strerror(errno));
+            }
+
+            /*
+             * Close the GEM handle for both the BO buffer and Metadata
+             */
+            memset(&gem_close, 0, sizeof(gem_close));
+            if(bo->handle.u32){
+                gem_close.handle=bo->handle.u32;
+                if(ioctl(msm_gbm_bo->device->fd,DRM_IOCTL_GEM_CLOSE,&gem_close))
+                    LOG(LOG_ERR,"Failed to Close GEM Handle for BO=%p\n%s\n",
+                                             bo->handle.u32,strerror(errno));
+            }
+
+            memset(&gem_close, 0, sizeof(gem_close));
+            if(bo->metadata_handle.u32){
+                gem_close.handle=bo->metadata_handle.u32;
+                if(ioctl(msm_gbm_bo->device->fd,DRM_IOCTL_GEM_CLOSE,&gem_close))
+                    LOG(LOG_ERR,"Failed to Close GEM Handle for BO=%p\n%s\n",
+                                     bo->metadata_handle.u32,strerror(errno));
+
             }
         }
 
@@ -313,7 +330,6 @@ is_format_rgb(uint32_t format)
     return result;
 }
 
-
 static struct gbm_bo *
 msmgbm_bo_create(struct gbm_device *gbm,
               uint32_t width, uint32_t height,
@@ -345,16 +361,6 @@ msmgbm_bo_create(struct gbm_device *gbm,
     struct drm_prime_handle drm_args;
     struct gbm_bufdesc bufdesc={width,height,format,usage};
 
-
-    /*Currently by default we query the aligned dimensions from
-      adreno utils*/
-    qry_aligned_wdth_hght(&bufdesc, &aligned_width,&aligned_height);
-
-    size=qry_size(&bufdesc,aligned_width,aligned_height);
-
-    LOG(LOG_DBG,"\nsize=%d\nwidth=%d\nheight=%d\naligned_width=%d\n"
-         "aligned_height=%d\n",size,width,height,aligned_width,aligned_height);
-
     if(msm_dev == NULL){
         LOG(LOG_ERR,"INVALID Device pointer\n");
         return NULL;
@@ -373,13 +379,21 @@ msmgbm_bo_create(struct gbm_device *gbm,
         return NULL;
     }
 
+    /*Currently by default we query the aligned dimensions from
+      adreno utils*/
+    qry_aligned_wdth_hght(&bufdesc, &aligned_width,&aligned_height);
+
+    size=qry_size(&bufdesc,aligned_width,aligned_height);
+
+    LOG(LOG_DBG,"\n size=%d\n width=%d\n height=%d\n aligned_width=%d\n"
+          " aligned_height=%d\n",size,width,height,aligned_width,aligned_height);
+
     /* First we will get ion_fd and gem handle for the frame buffer
      * Size of the ION buffer is in accordance to returned from the adreno helpers
      * Alignment of the buffer is fixed to Page size
      * ION Memory is from, the System heap
      * We get the gem handle from the ion fd using PRIME ioctls
      */
-
     memset(&ionAllocData, 0, sizeof(ionAllocData));
     memset(&fd_data, 0, sizeof(fd_data));
     memset(&handle_data, 0, sizeof(handle_data));
@@ -389,16 +403,16 @@ msmgbm_bo_create(struct gbm_device *gbm,
      * has to be allocated from.
      * Also cache/non cache buffer allocation
      */
-
     if(usage & GBM_BO_USAGE_PROTECTED_QTI) {
         ionAllocData.heap_id_mask= ION_HEAP(ION_SECURE_HEAP_ID); /* Secure Heap */
         ionAllocData.flags= ION_FLAG_SECURE;
-
-    }else
+    }else {
         ionAllocData.heap_id_mask= ION_HEAP(ION_SYSTEM_HEAP_ID); /* System Heap */
+        ionAllocData.flags=0;
+    }
 
     ionAllocData.len = size;
-    ionAllocData.align = 4096; /*Page size */
+    ionAllocData.align = PAGE_SIZE; /*Page size */
 
     //This ioctl should have failed for a wrong fd, but it does not returns 0
     if(!(ioctl(msm_dev->iondev_fd, ION_IOC_ALLOC, &ionAllocData))){
@@ -463,16 +477,14 @@ msmgbm_bo_create(struct gbm_device *gbm,
     }
 
     gem_handle=drm_args.handle;
-    LOG(LOG_DBG,"Gem Handle for BO =:%p\n",gem_handle);
-#if 0
+    LOG(LOG_DBG," Gem Handle for BO =:%p\n",gem_handle);
 
     //Free the ION Handle since we have the fd to deal with
     if(ioctl(msm_dev->iondev_fd, ION_IOC_FREE, &handle_data)){
-        fprintf(stderr,"%s(%d): Failed to do ION_IOC_FREE  on BO Err:\n %s\n",
-                                            __func__,__LINE__,strerror(errno));
+        LOG(LOG_ERR," Failed to do ION_IOC_FREE  on BO Err:\n %s\n",
+                                                   strerror(errno));
         return NULL;
     }
-#endif
 
     /* To get ion_fd and gem handle for the metadata structure
      * Alignment of the buffer is fixed to Page size
@@ -544,16 +556,12 @@ msmgbm_bo_create(struct gbm_device *gbm,
     mt_gem_handle=drm_args.handle;
     LOG(LOG_DBG,"Gem Handle for Metadata =:%p\n",mt_gem_handle);
 
-#if 0
-
     //Free the ION Handle since we have the fd to deal with
     if(ioctl(msm_dev->iondev_fd, ION_IOC_FREE, &mt_handle_data)){
-        fprintf(stderr,"%s(%d): Failed to do ION_IOC_FREE  on Metadata BO Err:\n %s\n",
-                                                        __func__,__LINE__,strerror(errno));
+        LOG(LOG_ERR," Failed to do ION_IOC_FREE  on Metadata BO Err:\n %s\n",
+                                                            strerror(errno));
         return NULL;
     }
-
-#endif
 
     //Update the secure buffer flag info
     if(usage & GBM_BO_USAGE_PROTECTED_QTI)
@@ -574,6 +582,22 @@ msmgbm_bo_create(struct gbm_device *gbm,
             return GBM_ERROR_BAD_VALUE;
         }
     }
+
+    //Create a gbm_buf_info and to the map entry
+    struct gbm_buf_info gbo_info;
+    gbo_info.fd=fd_data.fd;
+    gbo_info.metadata_fd=mt_fd_data.fd;
+    gbo_info.format=format;
+    gbo_info.height=height;
+    gbo_info.width=width;
+
+    LOG(LOG_DBG," MAP registered bo info gbo_info =:%p\n",&gbo_info);
+
+    //Let us lock and unlock mutex
+    lock();
+    register_to_hashmap(fd_data.fd,&gbo_info);
+    incr_refcnt(fd_data.fd);
+    unlock();
 
     /*
      * Initialize the gbm bo object with the handle's and fd's
@@ -616,8 +640,6 @@ msmgbm_bo_create(struct gbm_device *gbm,
     return gbmbo;
 }
 
-
-//$As a part of import do we need to support metadata imports as well?
 struct gbm_bo *
 msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
                                                       void *buffer, uint32_t usage)
@@ -651,10 +673,38 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
-    int dup_fd = dup(buffer_info->fd);
+    //Query Map
+    struct gbm_buf_info gbo_info;
 
-    fprintf(stderr,"%s(%d): fd: %d dup_fd: %d \n",__func__,__LINE__, buffer_info->fd, dup_fd);
-    LOG(LOG_DBG,"format: 0x%x width: %d height: %d\n",buffer_info->format, buffer_info->width, buffer_info->height);
+    if(search_hashmap(buffer_info->fd, &gbo_info) == GBM_ERROR_NONE)
+    {
+        LOG(LOG_DBG,"Map retrieved buf info\n gbm_buf_info.width=%d\n",
+                                                        gbo_info.width);
+        LOG(LOG_DBG,"gbm_buf_info.height=%d\n gbm_buf_info.format = %d\n",
+                                        gbo_info.height,gbo_info.format);
+
+        //If we have a valid entry within the map table then Increment ref count
+        incr_refcnt(buffer_info->fd);
+    }
+    else
+    {
+        LOG(LOG_ERR,"Search failed so register_to_map\n",
+                                                    __func__,__LINE__);
+        //Copy the buffer info credentials
+        gbo_info.fd=buffer_info->fd;
+        gbo_info.format=buffer_info->format;
+        gbo_info.width=buffer_info->width;
+        gbo_info.height=buffer_info->height;
+
+        lock();
+        register_to_hashmap(buffer_info->fd, gbo_info);
+        incr_refcnt(buffer_info->fd);
+        unlock();
+
+    }
+
+    LOG(LOG_DBG," format: 0x%x width: %d height: %d \n",buffer_info->format, buffer_info->width, buffer_info->height);
+
     if(1 == IsFormatSupported(buffer_info->format))
         Bpp = GetFormatBpp(buffer_info->format);
     else
@@ -663,9 +713,10 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
+
     /* Import the gem handle for image BO */
     memset(&gemimport_req, 0, sizeof(gemimport_req));
-    gemimport_req.fd = dup_fd;
+    gemimport_req.fd = buffer_info->fd;
 
     ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &gemimport_req);
 
@@ -686,7 +737,7 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     /*Currently by default we query the aligned dimensions from
       adreno utils*/
     qry_aligned_wdth_hght(&bufdesc, &aligned_width,&aligned_height);
-    size=qry_size(&bufdesc,aligned_width,aligned_height);
+    size=qry_size(&bufdesc, aligned_width, aligned_height);
 
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
@@ -696,7 +747,7 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     }
 
     gbmbo                = &msm_gbmbo->base;
-    gbmbo->ion_fd        = dup_fd;
+    gbmbo->ion_fd        = buffer_info->fd;
     gbmbo->ion_metadata_fd = -1;
     gbmbo->handle.u32    = gemimport_req.handle;
     gbmbo->usage_flags   = usage;
@@ -761,9 +812,8 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
        return NULL;
     }
 
-    int dup_fd = dup(buffer_info->fd);
-    fprintf(stderr,"%s(%d): fd: %d dup_fd: %d metadata_fd: %d \n",__func__,__LINE__, buffer_info->fd, dup_fd, buffer_info->metadata_fd);
     LOG(LOG_DBG,"format: 0x%x width: %d height: %d\n",buffer_info->format, buffer_info->width, buffer_info->height);
+
     if(1 == IsFormatSupported(buffer_info->format))
         Bpp = GetFormatBpp(buffer_info->format);
     else
@@ -773,9 +823,38 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
+    //Search Map for a valid entry
+    struct gbm_buf_info gbo_info;
+
+    if(search_hashmap(buffer_info->fd, &gbo_info) == GBM_ERROR_NONE)
+    {
+        LOG(LOG_DBG,"Map retrieved buf info\n gbm_buf_info.width=%d\n",
+                                                          gbo_info.width);
+        LOG(LOG_DBG,"gbm_buf_info.height=%d\n gbm_buf_info.format = %d\n",
+                      gbo_info.height,gbo_info.format);
+
+        //We will check if it has a valid metadata fd and update the same
+        if((buffer_info->metadata_fd > 0) && (buffer_info->metadata_fd != gbo_info.metadata_fd))
+        {
+            lock();
+           //Since we have already made sure entry exists
+            update_hashmap(buffer_info->fd, buffer_info);
+            //If we have a valid entry within the map table then Increment ref count
+            incr_refcnt(buffer_info->fd);
+            unlock();
+        }
+    }
+    else
+    {
+        lock();
+        register_to_hashmap(buffer_info->fd, buffer_info);
+        incr_refcnt(buffer_info->fd);
+        unlock();
+    }
+
     /* Import the gem handle for image BO */
     memset(&gemimport_req, 0, sizeof(gemimport_req));
-    gemimport_req.fd = dup_fd;
+    gemimport_req.fd = buffer_info->fd;
 
     ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &gemimport_req);
 
@@ -810,8 +889,8 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
     /*Query the size*/
     /*Currently by default we query the aligned dimensions from
       adreno utils*/
-    qry_aligned_wdth_hght(&bufdesc, &aligned_width,&aligned_height);
-    size=qry_size(&bufdesc,aligned_width,aligned_height);
+    qry_aligned_wdth_hght(&bufdesc, &aligned_width, &aligned_height);
+    size=qry_size(&bufdesc, aligned_width, aligned_height);
 
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
@@ -821,7 +900,7 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
     }
 
     gbmbo                = &msm_gbmbo->base;
-    gbmbo->ion_fd        = dup_fd;
+    gbmbo->ion_fd        = buffer_info->fd;
     gbmbo->ion_metadata_fd = buffer_info->metadata_fd;
     gbmbo->handle.u32    = gemimport_req.handle;
     gbmbo->usage_flags   = usage;
@@ -888,8 +967,6 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
-    int dup_fd = dup(buffer_info->fd);
-
     LOG(LOG_DBG," format: 0x%x width: %d height: %d \n", buffer_info->format, buffer_info->width, buffer_info->height);
     if(1 == IsFormatSupported(buffer_info->format))
         Bpp = GetFormatBpp(buffer_info->format);
@@ -900,9 +977,38 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
+    LOG(LOG_DBG," MAP table search to begin\n");
+
+    //Search Map for a valid entry
+    struct gbm_buf_info temp_buf_info;
+    ret=search_hashmap(buffer_info->fd, &temp_buf_info);
+
+    //If we have a valid entry within the map table then Increment ref count
+    if(ret==GBM_ERROR_NONE)
+    {
+        incr_refcnt(buffer_info->fd);
+        LOG(LOG_DBG,"MAP retrieved buf info\n");
+        LOG(LOG_DBG,"temp_buf_info.width=%d\n",
+                              temp_buf_info.width);
+        LOG(LOG_DBG,"temp_buf_info.height=%d\n",
+                             temp_buf_info.height);
+        LOG(LOG_DBG,"temp_buf_info.format=%d\n",
+                                    temp_buf_info.format);
+    }
+    else
+    {
+        LOG(LOG_ERR," MAP table is empty\n");
+
+        lock();
+        register_to_hashmap(buffer_info->fd, buffer_info);
+        incr_refcnt(buffer_info->fd);
+        unlock();
+
+    }
+
     /* Import the gem handle for image BO */
     memset(&gemimport_req, 0, sizeof(gemimport_req));
-    gemimport_req.fd = dup_fd;
+    gemimport_req.fd = buffer_info->fd;
 
     ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &gemimport_req);
 
@@ -915,7 +1021,8 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     memset(&mtdadta_gemimport_req, 0, sizeof(mtdadta_gemimport_req));
 
     if(buffer_info->metadata_fd < 0)
-        LOG(LOG_ERR,"INVALID Metadata File descriptor provided(%d)\n", buffer_info->metadata_fd);
+        LOG(LOG_ERR,"INVALID Metadata File descriptor provided(%d)\n",
+                                             buffer_info->metadata_fd);
     else
     {
 
@@ -940,8 +1047,8 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     /*Query the size*/
     /*Currently by default we query the aligned dimensions from
       adreno utils*/
-    qry_aligned_wdth_hght(&bufdesc, &aligned_width,&aligned_height);
-    size=qry_size(&bufdesc,aligned_width,aligned_height);
+    qry_aligned_wdth_hght(&bufdesc, &aligned_width, &aligned_height);
+    size=qry_size(&bufdesc, aligned_width, aligned_height);
 
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
@@ -951,7 +1058,7 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     }
 
     gbmbo                  = &msm_gbmbo->base;
-    gbmbo->ion_fd          = dup_fd;
+    gbmbo->ion_fd          = buffer_info->fd;
     gbmbo->ion_metadata_fd = buffer_info->metadata_fd;
     gbmbo->handle.u32      = gemimport_req.handle;
     gbmbo->usage_flags     = usage;
@@ -974,8 +1081,6 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
 
 }
 
-
-
 struct gbm_bo *
 msmgbm_bo_import(struct gbm_device *gbm,
               uint32_t type, void *buffer, uint32_t usage)
@@ -987,28 +1092,27 @@ msmgbm_bo_import(struct gbm_device *gbm,
         return NULL;
     }
 
-    fprintf(stderr,"msmgbm_bo_import invoked\n");
+    LOG(LOG_DBG,"msmgbm_bo_import invoked\n");
 
      switch(type){
      case GBM_BO_IMPORT_FD:
-         fprintf(stderr,"msmgbm_bo_import_fd invoked\n");
+         LOG(LOG_DBG,"msmgbm_bo_import_fd invoked\n");
          return msmgbm_bo_import_fd(msm_dev,buffer,usage);
          break;
      case GBM_BO_IMPORT_WL_BUFFER:
-         fprintf(stderr,"msmgbm_bo_import_wl_buffer invoked\n");
-         return msmgbm_bo_import_wl_buffer(msm_dev,buffer,  usage);
+         LOG(LOG_DBG,"msmgbm_bo_import_wl_buffer invoked\n");
+         return msmgbm_bo_import_wl_buffer(msm_dev,buffer,usage);
          break;
      case GBM_BO_IMPORT_EGL_IMAGE:
-        fprintf(stderr,"msmgbm_bo_import_image invoked\n");
-        return msmgbm_bo_import_egl_image(msm_dev,buffer, usage);
+        LOG(LOG_DBG,"msmgbm_bo_import_image invoked\n");
+        return msmgbm_bo_import_egl_image(msm_dev,buffer,usage);
         break;
      case GBM_BO_IMPORT_GBM_BUF_TYPE:
-        fprintf(stderr,"msmgbm_bo_import_gbm_buf invoked\n");
+        LOG(LOG_DBG,"msmgbm_bo_import_gbm_buf invoked\n");
         return msmgbm_bo_import_gbm_buf(msm_dev,buffer, usage);
         break;
      default:
-         fprintf(stderr," Invalid buffer type (%d), error = %d\n",
-                                                    type);
+         LOG(LOG_DBG," Invalid buffer type (%d), error = %d\n",type);
          return NULL;
      }
 }
@@ -1206,7 +1310,6 @@ msmgbm_surface_create(struct gbm_device *gbm,
     return gsurf;
 }
 
-
 static int
 msmgbm_device_is_format_supported(struct gbm_device *gbm,
                                uint32_t format, uint32_t usage)
@@ -1218,7 +1321,7 @@ msmgbm_device_is_format_supported(struct gbm_device *gbm,
             return 1;
     }
     else {
-         LOG(LOG_ERR," NULL or Invalid device pointer\n");
+         LOG(LOG_ERR,"NULL or Invalid device pointer\n");
     }
     return 0;
 }
@@ -1231,6 +1334,10 @@ msmgbm_device_destroy(struct gbm_device *gbm)
     //Destroy the platform wrapper cpp object
     platform_wrap_deinstnce();
 
+    //Destroy the  mapper cpp object
+    msmgbm_mapper_deinstnce();
+
+    lock_destroy();
 
     //Close the ion device fd
     if(msm_dev->iondev_fd > 0)
@@ -1242,7 +1349,7 @@ msmgbm_device_destroy(struct gbm_device *gbm)
     }
     else {
 
-         LOG(LOG_ERR," NULL or Invalid device pointer\n");
+         LOG(LOG_ERR,"NULL or Invalid device pointer\n");
     }
     return;
 }
@@ -1266,12 +1373,17 @@ msmgbm_device_create(int fd)
    if(platform_wrap_instnce())
      return NULL;
 
+    //Instantiate the mapper cpp object
+    if(msmgbm_mapper_instnce())
+      return NULL;
+
+    lock_init();
 
     //open the ion device
     msm_gbmdevice->iondev_fd=ion_open();
     if (msm_gbmdevice->iondev_fd < 0){
 
-        LOG(LOG_ERR," Failed to open ION device\n");
+        LOG(LOG_ERR,"Failed to open ION device\n");
         return NULL;
     }
 
@@ -1284,7 +1396,6 @@ msmgbm_device_create(int fd)
     gbmdevice->surface_create = msmgbm_surface_create;
     msm_gbmdevice->fd = fd;
     msm_gbmdevice->magic = QCMAGIC;
-
 
     return gbmdevice;
 }
@@ -1305,7 +1416,7 @@ unsigned int msmgbm_device_get_magic(struct gbm_device *dev)
     struct msmgbm_device *msm_dev = to_msmgbm_device( dev);
 
     if(msm_dev == NULL){
-        LOG(LOG_ERR," NULL or Invalid device pointer\n");
+        LOG(LOG_ERR,"NULL or Invalid device pointer\n");
         return 0;
     }
     else
@@ -1317,7 +1428,7 @@ unsigned int msmgbm_device_get_magic(struct gbm_device *dev)
         ret = ioctl(msm_dev->fd, DRM_IOCTL_GET_MAGIC, &auth);
         if (ret)
         {
-            LOG(LOG_ERR," GET_MAGIC failed for device (%x)\n %s\n",
+            LOG(LOG_ERR,"GET_MAGIC failed for device (%x)\n %s\n",
                                     msm_dev,strerror(errno));
             return 0;
         }
@@ -1402,9 +1513,6 @@ struct gbm_bo* msmgbm_surface_get_free_bo(struct gbm_surface *surf)
 }
 #endif
 
-
-
-
 void* msmgbm_bo_cpu_map(struct gbm_bo *bo)
 {
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(bo);
@@ -1475,10 +1583,6 @@ int msmgbm_bo_cpu_unmap(struct gbm_bo *bo)
     }
 }
 
-
-
-
-
 //$ how to go about the same
 void* msmgbm_bo_gpu_map(struct gbm_bo *bo)
 {
@@ -1532,31 +1636,6 @@ int  msmgbm_validate_surface(struct gbm_surface *surf){
     }
 }
 
-#if 0
-
-static inline void calc_prep_req_timeout(struct drm_msm_timespec *req_timeout, uint32_t msec)
-{
-    struct timespec time;
-    uint32_t second = msec / 1000;
-    clock_gettime(CLOCK_MONOTONIC, &time);
-    req_timeout->tv_sec = time.tv_sec + second;
-    req_timeout->tv_nsec = time.tv_nsec + ((msec - (second * 1000)) * 1000000);
-}
-
-int msmgbm_cpu_prep(struct gbm_bo *bo, uint32_t operation)
-{
-    /* John -- This function is not used */
-    return 0;
-}
-
-int msmgbm_cpu_fini(struct gbm_bo *bo)
-{
-    /* John -- This function is not used */
-    return 0;
-}
-
-#endif
-
 static inline
 const char*  msmgbm_get_drm_device_name(void){
     return DRM_DEVICE_NAME;
@@ -1587,7 +1666,6 @@ int  msmgbm_device_authenticate_magic(struct gbm_device *dev, drm_magic_t magic)
     return GBM_ERROR_NONE;
 
 }
-
 
 struct gbm_bo*  msmgbm_bo_import_from_name(struct gbm_device *dev, unsigned int name)
 {
@@ -1644,7 +1722,6 @@ struct gbm_bo*  msmgbm_bo_import_from_name(struct gbm_device *dev, unsigned int 
     return gbmbo;
 }
 
-
 int msmgbm_bo_get_name(struct gbm_bo* bo)
 {
     struct msmgbm_bo *msm_gbmbo = to_msmgbm_bo(bo);
@@ -1662,21 +1739,10 @@ int msmgbm_bo_get_name(struct gbm_bo* bo)
     {
         memset(&drm_args, 0, sizeof(drm_args));
         drm_args.handle = msm_gbmbo->base.handle.u32;
-#if 0
-        ret = ioctl(msm_gbmbo->device->fd, DRM_IOCTL_PRIME_HANDLE_TO_FD, &drm_args);
-        if(ret)
-        {
-            LOG(LOG_ERR," DRM_IOCTL_PRIME_HANDLE_TO_FD failed!!!!! error = %d\n",
-                                                                    ret);
-            return -1;
-        }
-#endif
         msm_gbmbo->name = bo->ion_fd;
     }
     return msm_gbmbo->name;
 }
-
-
 
 //$ How are we planning to expose to the clients the var args usage
 int msmgbm_perform(int operation, ... )
@@ -1887,7 +1953,7 @@ int msmgbm_perform(int operation, ... )
                 int paramType= va_arg(args,int);
                 void* param= va_arg(args,void*);
                 LOG(LOG_DBG," Passed param address & value = 0x%x, 0x%x\n",
-                                                           (unsigned int *)param,*(unsigned int *)param);
+                             (unsigned int *)param,*(unsigned int *)param);
                 res=msmgbm_get_metadata(gbo,paramType,param);
             }
             break;
@@ -1897,7 +1963,7 @@ int msmgbm_perform(int operation, ... )
                 int paramType= va_arg(args,int);
                 void* param= va_arg(args,void*);
                 LOG(LOG_DBG," Passed param address & value = 0x%x, 0x%x\n",
-                                                           (unsigned int *)param,*(unsigned int *)param);
+                             (unsigned int *)param,*(unsigned int *)param);
 
                 res=msmgbm_set_metadata(gbo,paramType,param);
             }
@@ -1932,9 +1998,6 @@ int msmgbm_perform(int operation, ... )
     va_end(args);
     return res;
 }
-
-
-
 
 int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
@@ -1976,7 +2039,6 @@ int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     LOG(LOG_DBG," Passed param address & value = 0x%x, 0x%x\n",
                                                (unsigned int *)param,*(unsigned int *)param);
 
-
     switch (paramType) {
         case GBM_METADATA_SET_INTERLACED:
              data->interlaced = *((unsigned int *)param);
@@ -2011,7 +2073,6 @@ int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     return res;
 }
 
-
 int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
     struct meta_data_t *data=NULL;
@@ -2024,10 +2085,30 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
 
     if((gbo->ion_metadata_fd) <= 0)
     {
-        LOG(LOG_ERR," Invalid metadata_fd=%d\n",gbo->ion_metadata_fd);
-        return GBM_ERROR_BAD_HANDLE;
-    }
+        //Let us try looking through the map table in case if we have
+        //an update, since last import call?
+        struct gbm_buf_info temp_buf_info;
+        res=search_hashmap(gbo->ion_fd, &temp_buf_info);
 
+        if((res==GBM_ERROR_NONE) && (temp_buf_info.metadata_fd > 0))
+        {
+            LOG(LOG_DBG,"MAP retrieved buf info\n");
+            LOG(LOG_DBG,"temp_buf_info.metadata_fd=%d\n",
+                              temp_buf_info.metadata_fd);
+            LOG(LOG_DBG,"temp_buf_info.width=%d\n",
+                                  temp_buf_info.width);
+            LOG(LOG_DBG,"temp_buf_info.height=%d\n",
+                                 temp_buf_info.height);
+            LOG(LOG_DBG,"temp_buf_info.format=%d\n",
+                                  temp_buf_info.format);
+
+            //save the same in the gbo handle as well
+            gbo->ion_metadata_fd=temp_buf_info.metadata_fd;
+        }
+        else
+            return GBM_ERROR_BAD_HANDLE;
+
+    }
 
     //Calculate the size for mapping the structure
     size=ROUND_UP_PAGESIZE(sizeof(struct meta_data_t));
@@ -2089,7 +2170,6 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     return res;
 }
 
-
 void get_yuv_sp_plane_info(uint32_t base, int width, int height, int bpp,
                        generic_buf_layout_t *buf_lyt)
 {
@@ -2112,7 +2192,6 @@ void get_yuv_sp_plane_info(uint32_t base, int width, int height, int bpp,
     buf_lyt->planes[2].h_increment=CHROMA_STEP*bpp;
 
 }
-
 
 int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
@@ -2163,10 +2242,6 @@ int config_dbg_lvl(void)
     }
 
     fscanf(fp, "%d", &g_debug_level);
-    printf("\nGBM debug level set=%d\n",g_debug_level);
+    LOG(LOG_INFO,"\nGBM debug level set=%d\n",g_debug_level);
     fclose(fp);
 }
-
-
-
-
