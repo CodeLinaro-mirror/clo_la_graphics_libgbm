@@ -38,13 +38,6 @@
 #define msmgbm_get_priv gbm_get_priv
 
 
-
-#define ALIGN(x, align) (((x) + ((align)-1)) & ~((align)-1))
-
-#if !defined(WIDTH_ALIGNMENT)
-#define WIDTH_ALIGNMENT 32
-#endif
-
 #define PAGE_SIZE (4096)
 #define ROUND_UP_PAGESIZE(x) (x + (PAGE_SIZE-1)) & ~(PAGE_SIZE-1)
 

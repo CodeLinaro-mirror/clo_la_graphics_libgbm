@@ -432,8 +432,9 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
   unsigned int format = descriptor->Format;
   unsigned int prod_usage = descriptor->Usage;
   unsigned int cons_usage = descriptor->Usage;
-  bool ubwc_enabled=false;
-  int tile=0;
+  unsigned int alignment = 32;
+  bool ubwc_enabled = false;
+  int tile = 0;
 
   GBM_DBG_LOG(stderr,"%s(%d):width=%d, height=%d,format=%d, usage=%d\n",
                         __func__,__LINE__,width,height,format,prod_usage);
@@ -459,13 +460,18 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
   if (is_valid_cmprsd_rgb_fmt(format))
     adreno_helper_->get_aligned_wdth_hght_cmprsd_rgb_fmt(width, height, format, alignedw, alignedh);
 
-    GBM_DBG_LOG(stderr,"%s(%d):aligned_w=%d, aligned_h=%d \n",__func__,__LINE__,*alignedw,*alignedh);
+  if (is_valid_rgb_fmt(format)) {
+    alignment = adreno_helper_->get_gpu_pxl_align();
+    *alignedw = ALIGN(width, alignment);
+    *alignedh = height;
+  }
+
+    GBM_DBG_LOG(stderr,"%s(%d):alignedw=%d, alignedh=%d \n",__func__,__LINE__,*alignedw,*alignedh);
 
 #ifdef YUV_ENABLED
 
   int aligned_w = width;
   int aligned_h = height;
-  unsigned int alignment = 32;
 
   // Below should be only YUV family
   switch (format) {
