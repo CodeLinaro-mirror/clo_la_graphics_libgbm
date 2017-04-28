@@ -148,7 +148,7 @@ gbm_create_device(int fd)
        return NULL;
    }
 
-   gbm_dev->refcount = 1;
+   gbm_dev->refcount++;
    gbm_dev->fd = fd;
 
    if(backend->backend_name != NULL){
