@@ -107,6 +107,12 @@ struct msmgbm_surface * to_msmgbm_surface(struct gbm_surface*surf)
     return (struct msmgbm_surface *)surf;
 }
 
+inline
+void  msmgbm_dump_hashmap(void)
+{
+    dump_hashmap();
+}
+
 static int
 msmgbm_bo_get_fd(struct gbm_bo *bo)
 {
@@ -2010,7 +2016,7 @@ int msmgbm_perform(int operation, ... )
                     struct gbm_buf_info temp_buf_info;
                     res=search_hashmap(gbo->ion_fd, &temp_buf_info);
 
-                    if((res==GBM_ERROR_NONE) && (temp_buf_info.metadata_fd > 0))
+                    if((res == GBM_ERROR_NONE) && (temp_buf_info.metadata_fd > 0))
                     {
                         LOG(LOG_DBG,"MAP retrieved buf info\n");
                         LOG(LOG_DBG,"temp_buf_info.metadata_fd=%d\n",
@@ -2030,12 +2036,25 @@ int msmgbm_perform(int operation, ... )
 
                 }
 
-                *metadata_fd=gbo->ion_metadata_fd;
+                *metadata_fd = gbo->ion_metadata_fd;
 
                 return GBM_ERROR_NONE;
             }
             break;
+        case GBM_PERFORM_DUMP_HASH_MAP:
+            {
+                 msmgbm_dump_hashmap();
+                 res = GBM_ERROR_NONE;
+            }
+             break;
+        case GBM_PERFORM_DUMP_BO_CONTENT:
+            {
+                struct gbm_bo *gbo= va_arg(args, struct gbm_bo *);
+                res = msmgbm_bo_dump(gbo);
+            }
+            break;
          default:
+                LOG(LOG_INFO,"PERFORM Operation not supported\n");
             break;
     }
     va_end(args);
@@ -2274,17 +2293,96 @@ int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
 }
 
 //File read for debug level configuration
-int config_dbg_lvl(void)
+void config_dbg_lvl(void)
 {
     FILE *fp=NULL;
 
     fp = fopen("/data/misc/display/gbm_dbg_cfg.txt", "r");
-    if(fp==NULL){
-        LOG(LOG_ERR," Opening of dbg config file failed\n %s\n",strerror(errno));
+    if(fp==NULL)
+        LOG(LOG_INFO," Opening of dbg config file failed\n %s\n",strerror(errno));
+    else {
+        fscanf(fp, "%d", &g_debug_level);
+        LOG(LOG_INFO,"\nGBM debug level set=%d\n",g_debug_level);
+        fclose(fp);
+    }
+}
+
+//helper function to get timestamp in usec
+void get_time_in_usec(long long int *time_usec)
+{
+  struct timeval timer_usec;
+  long long int timestamp_usec; /* timestamp in microsecond */
+  if (!gettimeofday(&timer_usec, NULL)) {
+    timestamp_usec = ((long long int) timer_usec.tv_sec) * 1000000ll +
+                        (long long int) timer_usec.tv_usec;
+  }
+  else {
+    timestamp_usec = -1;
+  }
+  printf("%lld microseconds since epoch\n", timestamp_usec);
+
+  *time_usec=timestamp_usec;
+}
+
+
+int msmgbm_bo_dump(struct gbm_bo * gbo)
+{
+    FILE *fptr = NULL;
+    static int count = 1;
+    const char file_nme[100] ="/data/misc/display/gbm_dump";
+    struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
+    int mappedNow = 0;
+    size_t size = gbo->size;
+    int ret = GBM_ERROR_NONE;
+    char tmp_str[50];
+    long long int time_usec;
+    uint32_t width = gbo->width;
+    uint32_t height = gbo->height;
+    uint32_t format = gbo->format;
+    int ion_fd = gbo->ion_fd;
+
+    //Dump Files are created per dump call reference
+    //Get time in usec from system
+    get_time_in_usec(&time_usec);
+
+    //sprintf(tmp_str, "%d", count++);
+    sprintf(tmp_str, "_%d_%d_%d_%d_%lld",ion_fd,width,height,format,time_usec);
+    strcat(file_nme,tmp_str);
+    strcat(file_nme,".dat");
+
+    fptr=fopen(file_nme, "w+");
+    if(fptr == NULL)
+    {
+        LOG(LOG_ERR,"Failed to open file %s\n",file_nme);
         return GBM_ERROR_BAD_HANDLE;
     }
 
-    fscanf(fp, "%d", &g_debug_level);
-    LOG(LOG_INFO,"\nGBM debug level set=%d\n",g_debug_level);
-    fclose(fp);
+    if(msm_gbm_bo->cpuaddr == NULL)
+    {
+        if(msmgbm_bo_cpu_map(gbo) == NULL){
+             LOG(LOG_ERR,"Unable to Map to CPU, cannot write to BO\n");
+             if(fptr)
+                fclose(fptr);
+             return GBM_ERROR_BAD_HANDLE;
+        }
+        mappedNow =1;
+    }
+
+    //Read from BO and write to file
+    ret=fwrite(msm_gbm_bo->cpuaddr,1,size,fptr);
+    if(ret!=size)
+    {
+        LOG(LOG_ERR,"File write size mismatch i/p=%d o/p=%d\n %s\n",size,ret,strerror(errno));
+        ret=GBM_ERROR_BAD_VALUE;
+    }else
+        ret=GBM_ERROR_NONE;
+
+    if(mappedNow){ //Unmap BO, if we mapped it.
+        msmgbm_bo_cpu_unmap(gbo);
+    }
+
+    if(fptr)
+      fclose(fptr);
+
+    return ret;
 }

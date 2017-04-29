@@ -11,7 +11,7 @@
 #include <unordered_set>
 #include <utility>
 #include <memory>
-
+#include <cstdio>
 #include "gbm_priv.h"
 #include "msmgbm.h"
 
@@ -50,6 +50,7 @@ class msmgbm_mapper {
   void register_to_map(int ion_fd, struct gbm_buf_info * gbm_buf);
   int search_map(int ion_fd, struct gbm_buf_info * gbm_buf);
   int update_map(int ion_fd, struct gbm_buf_info * gbm_buf);
+  void map_dump(void);
   void add_map_entry(int ion_fd);
   int  del_map_entry(int ion_fd);
 

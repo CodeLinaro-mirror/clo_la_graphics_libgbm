@@ -64,6 +64,18 @@ int  update_hashmap(int fd, struct gbm_buf_info *buf_info ) {
 }
 
 /**
+ * C wrapper function to dump hash map
+ * @input param: void
+ * @return     : none
+ *
+ */
+void  dump_hashmap(void) {
+      msmgbm_mapper_->map_dump();
+}
+
+
+
+/**
  * C wrapper function to increment the reference count for the valid map entry
  * @input param: ion_fd
  * @return     : none
@@ -168,6 +180,32 @@ int msmgbm_mapper::update_map(int fd, struct gbm_buf_info *buf_info){
     return 0;
   }
 }
+
+/**
+ * Function to dump the hash map table
+ * @input void
+ * @return void
+ *
+ */
+void msmgbm_mapper::map_dump(void) {
+  int count=1;
+  printf("Hash Table dump\n");
+  printf("***********************************************\n");
+  for (auto it : gbm_buf_map_) {
+    auto buf = it.second;
+    printf("ENTRY %d\n",count++);
+    printf("---------------------------------\n");
+    printf("----ion_fd          = %d\n",buf->ion_fd);
+    printf("----ion_metadata_fd = %d\n",buf->ion_metadata_fd);
+    printf("----width           = %u\n",buf->width);
+    printf("----height          = %u\n",buf->height);
+    printf("----format          = %u\n",buf->format);
+    printf("---------------------------------\n");
+  }
+  printf("Total no.of entries=%d\n",count-1);
+  printf("***********************************************\n");
+}
+
 
 /**
  * Function to increment the reference count for the valid map entry
