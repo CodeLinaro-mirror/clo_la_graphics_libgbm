@@ -303,19 +303,6 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
         case GBM_FORMAT_RAW10:
             size = ALIGN(alignedw * alignedh, 4096);
             break;
-
-            // adreno formats
-        case GBM_FORMAT_YCrCb_420_SP_ADRENO:  // NV21
-            size  = ALIGN(alignedw*alignedh, 4096);
-            size += ALIGN(2 * ALIGN(width/2, 32) * ALIGN(height/2, 32), 4096);
-            break;
-        case GBM_FORMAT_YCbCr_420_SP_TILED:   // NV12
-            // The chroma plane is subsampled,
-            // but the pitch in bytes is unchanged
-            // The GPU needs 4K alignment, but the video decoder needs 8K
-            size  = ALIGN( alignedw * alignedh, 8192);
-            size += ALIGN( alignedw * ALIGN(height/2, 32), 8192);
-            break;
         case GBM_FORMAT_YV12:
             if ((format == GBM_FORMAT_YV12) && ((width&1) || (height&1))) {
                 fprintf(stderr,"%s(%d): w or h is odd for the YV12 format\n",__func__,__LINE__);
@@ -341,7 +328,9 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
             break;
         case GBM_FORMAT_YCbCr_420_SP_VENUS:
         case GBM_FORMAT_NV12_ENCODEABLE:
+        case GBM_FORMAT_NV12:
             size = VENUS_BUFFER_SIZE(COLOR_FMT_NV12, width, height);
+            fprintf(stderr,"%s(%d): VENUS_BUF_SIZE=%u\n",__func__,__LINE__,size);
             break;
         case GBM_FORMAT_YCrCb_420_SP_VENUS:
             size = VENUS_BUFFER_SIZE(COLOR_FMT_NV21, width, height);
@@ -403,6 +392,7 @@ void platform_wrap::get_yuv_ubwc_wdth_hght(int width, int height, int format,
                                          unsigned int *aligned_w,unsigned int *aligned_h) {
 
   switch (format) {
+    case GBM_FORMAT_NV12:
     case GBM_FORMAT_NV12_ENCODEABLE:
     case GBM_FORMAT_YCbCr_420_SP_VENUS:
     case GBM_FORMAT_YCbCr_420_SP_VENUS_UBWC:
@@ -466,65 +456,51 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
     *alignedh = height;
   }
 
-    GBM_DBG_LOG(stderr,"%s(%d):alignedw=%d, alignedh=%d \n",__func__,__LINE__,*alignedw,*alignedh);
-
-#ifdef YUV_ENABLED
-
-  int aligned_w = width;
-  int aligned_h = height;
 
   // Below should be only YUV family
   switch (format) {
     case GBM_FORMAT_YCrCb_420_SP:
     case GBM_FORMAT_YCbCr_420_SP:
       alignment = adreno_helper_->get_gpu_pxl_align();
-      aligned_w = ALIGN(width, alignment);
-      break;
-    case GBM_FORMAT_YCrCb_420_SP_ADRENO:
-      aligned_w = ALIGN(width, alignment);
+      *alignedw = ALIGN(width, alignment);
       break;
     case GBM_FORMAT_RAW16:
-      aligned_w = ALIGN(width, 16);
+      *alignedw = ALIGN(width, 16);
       break;
     case GBM_FORMAT_RAW10:
-      aligned_w = ALIGN(width * 10 / 8, 16);
-      break;
-    case GBM_FORMAT_YCbCr_420_SP_TILED:
-      aligned_w = ALIGN(width, 128);
+      *alignedw = ALIGN(width * 10 / 8, 16);
       break;
     case GBM_FORMAT_YV12:
     case GBM_FORMAT_YCbCr_422_SP:
     case GBM_FORMAT_YCrCb_422_SP:
     case GBM_FORMAT_YCbCr_422_I:
     case GBM_FORMAT_YCrCb_422_I:
-      aligned_w = ALIGN(width, 16);
+      *alignedw = ALIGN(width, 16);
       break;
     case GBM_FORMAT_YCbCr_420_SP_VENUS:
     case GBM_FORMAT_NV12_ENCODEABLE:
-      aligned_w = INT(VENUS_Y_STRIDE(COLOR_FMT_NV12, width));
-      aligned_h = INT(VENUS_Y_SCANLINES(COLOR_FMT_NV12, height));
+    case GBM_FORMAT_NV12:
+      GBM_DBG_LOG(stderr,"%s(%d):@ YUV Format\n",__func__,__LINE__);
+      *alignedw = INT(VENUS_Y_STRIDE(COLOR_FMT_NV12, width));
+      *alignedh = INT(VENUS_Y_SCANLINES(COLOR_FMT_NV12, height));
       break;
     case GBM_FORMAT_YCrCb_420_SP_VENUS:
-      aligned_w = INT(VENUS_Y_STRIDE(COLOR_FMT_NV21, width));
-      aligned_h = INT(VENUS_Y_SCANLINES(COLOR_FMT_NV21, height));
+      *alignedw = INT(VENUS_Y_STRIDE(COLOR_FMT_NV21, width));
+      *alignedh = INT(VENUS_Y_SCANLINES(COLOR_FMT_NV21, height));
       break;
     case GBM_FORMAT_BLOB:
     case GBM_FORMAT_RAW_OPAQUE:
       break;
     case GBM_FORMAT_NV21_ZSL:
-      aligned_w = ALIGN(width, 64);
-      aligned_h = ALIGN(height, 64);
+      *alignedw = ALIGN(width, 64);
+      *alignedh = ALIGN(height, 64);
       break;
     default:
       break;
   }
 
-  GBM_DBG_LOG(stderr,"%s(%d):aligned_w=%d, aligned_h=%d \n",__func__,__LINE__,aligned_w,aligned_h);
+  GBM_DBG_LOG(stderr,"%s(%d):alignedw=%d, alignedh=%d \n",__func__,__LINE__,*alignedw,*alignedh);
 
-  *alignedw = (unsigned int)aligned_w;
-  *alignedh = (unsigned int)aligned_h;
-
-#endif
 
 }
 
@@ -683,6 +659,7 @@ unsigned int platform_wrap::get_ubwc_size(int width, int height, int format, uns
       size += get_rgb_ubwc_mb_size(width, height, bpp);
       break;
     case GBM_FORMAT_NV12_ENCODEABLE:
+    case GBM_FORMAT_NV12:
     case GBM_FORMAT_YCbCr_420_SP_VENUS:
     case GBM_FORMAT_YCbCr_420_SP_VENUS_UBWC:
       size = VENUS_BUFFER_SIZE(COLOR_FMT_NV12_UBWC, width, height);

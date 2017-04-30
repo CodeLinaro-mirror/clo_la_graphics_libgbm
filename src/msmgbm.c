@@ -34,6 +34,9 @@
 #define DRM_DEVICE_NAME "/dev/dri/card0"
 #define DRM_MODULE_NAME "msm_drm"
 #define ION_DEVICE_NAME "/dev/ion"
+#define YUV_420_SP_BPP  1
+#define MAX_YUV_PLANES  3
+#define CHROMA_STEP     2
 #define msmgbm_perform gbm_perform
 #define msmgbm_get_priv gbm_get_priv
 
@@ -166,7 +169,7 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
          * Perform unmap of both the BO buffer and Metadata
          * We are only handling CPU mapping here
          */
-        if((msm_gbm_bo->cpuaddr!=NULL)||(msm_gbm_bo->mt_cpuaddr!=NULL))
+        if((msm_gbm_bo->cpuaddr != NULL)||(msm_gbm_bo->mt_cpuaddr != NULL))
             ret = msmgbm_bo_cpu_unmap(bo);
         if(ret)
             fprintf(stderr,"%s(%d): msmgbm_bo_cpu_unmap failed \n",
@@ -175,20 +178,17 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
         /*
          * Close the fd's for both BO and Metadata
          */
-        if(bo->ion_fd){
+        if(bo->ion_fd >= 0){
             if(close(bo->ion_fd))
                 fprintf(stderr,"%s(%d): Failed to Close bo->ion_fd=%d\n%s\n",
                                         __func__,__LINE__,bo->ion_fd,strerror(errno));
         }
 
-        if(bo->ion_metadata_fd){
+        if(bo->ion_metadata_fd >= 0){
             if(close(bo->ion_metadata_fd))
                 fprintf(stderr,"%s(%d): Failed to Close bo->ion_metadata_fd=%d\n %s\n",
                                 __func__,__LINE__,bo->ion_metadata_fd,strerror(errno));
         }
-
-
-
 
         /*
          * Close the GEM handle for both the BO buffer and Metadata
@@ -214,7 +214,7 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
         handle_data.handle=msm_gbm_bo->ion_handle;
 
         //Free ION Memory
-        if(msm_gbm_bo->ion_handle) {
+        if(msm_gbm_bo->ion_handle > 0) {
             //Free the ION Handle since we have the fd to deal with
             if(ioctl(msm_gbm_bo->device->iondev_fd, ION_IOC_FREE, &handle_data)){
                 fprintf(stderr,"%s(%d): Failed to do ION_IOC_FREE  on BO Err:\n %s\n",
@@ -225,7 +225,7 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
         memset(&handle_data, 0, sizeof(handle_data));
         handle_data.handle=msm_gbm_bo->ion_mt_handle;
 
-        if(msm_gbm_bo->ion_mt_handle) {
+        if(msm_gbm_bo->ion_mt_handle > 0) {
             //Free the ION Handle since we have the fd to deal with
             if(ioctl(msm_gbm_bo->device->iondev_fd, ION_IOC_FREE, &handle_data)){
                 fprintf(stderr,"%s(%d): Failed to do ION_IOC_FREE  on BO Err:\n %s\n",
@@ -236,7 +236,7 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
         /*
          * Free the msm_gbo object
          */
-        if(msm_gbm_bo){
+        if(msm_gbm_bo != NULL){
             GBM_DBG_LOG(stderr,"%s(%d):msm_gbm_bo handle to be freed for BO=%p\n",
                                                     __func__,__LINE__,msm_gbm_bo);
             free(msm_gbm_bo);
@@ -268,6 +268,13 @@ static int GetFormatBpp(uint32_t format)
         case GBM_FORMAT_XRGB8888:
         case GBM_FORMAT_ARGB8888:
             return 4;
+        case GBM_FORMAT_YCbCr_420_SP:
+        case GBM_FORMAT_YCrCb_420_SP:
+        case GBM_FORMAT_YCbCr_420_SP_VENUS:
+        case GBM_FORMAT_NV12_ENCODEABLE:
+        case GBM_FORMAT_NV12:
+             GBM_DBG_LOG(stderr,"%s(%d):YUV format BPP\n",__func__,__LINE__);
+            return 1;
         default:
             return 0;
    }
@@ -286,7 +293,13 @@ static int IsFormatSupported(uint32_t format)
         case GBM_FORMAT_RGBX8888:
         case GBM_FORMAT_XRGB8888:
         case GBM_FORMAT_ARGB8888:
+        case GBM_FORMAT_YCbCr_420_SP:
+        case GBM_FORMAT_YCrCb_420_SP:
+        case GBM_FORMAT_YCbCr_420_SP_VENUS:
+        case GBM_FORMAT_NV12_ENCODEABLE:
+        case GBM_FORMAT_NV12:
             is_supported = 1;
+            GBM_DBG_LOG(stderr,"%s(%d):Valid format\n",__func__,__LINE__);
             break;
         default:
             is_supported = 0;
@@ -357,8 +370,9 @@ msmgbm_bo_create(struct gbm_device *gbm,
 
     size=qry_size(&bufdesc,aligned_width,aligned_height);
 
-    GBM_DBG_LOG(stderr,"%s(%d):size=%d,width=%d,height=%d,aligned_width=%d,aligned_height=%d\n",
-                                __func__,__LINE__,size,width,height,aligned_width,aligned_height);
+    GBM_DBG_LOG(stderr,"%s(%d):\n size=%d\n width=%d\n height=%d\n aligned_width=%d\n"
+                          " aligned_height=%d\n",__func__,__LINE__,size,width,height,
+                                                       aligned_width,aligned_height);
 
 
     if(msm_dev == NULL){
@@ -443,7 +457,7 @@ msmgbm_bo_create(struct gbm_device *gbm,
                     return NULL;
                 }
 
-                GBM_DBG_LOG(stderr,"%s(%d): BO Mapped Addr:= %0x%x\n",
+                GBM_DBG_LOG(stderr,"%s(%d): BO Mapped Addr:= %p\n",
                                                 __func__,__LINE__,base);
 
             }
@@ -544,7 +558,7 @@ msmgbm_bo_create(struct gbm_device *gbm,
                 ioctl(msm_dev->iondev_fd, ION_IOC_FREE, &mt_handle_data);
                 return NULL;
             }
-            GBM_DBG_LOG(stderr,"%s(%d): MT_BO Mapped Addr:= 0x%x\n",
+            GBM_DBG_LOG(stderr,"%s(%d): MT_BO Mapped Addr:= %p\n",
                                             __func__,__LINE__,mt_base);
 
         }else
@@ -677,6 +691,9 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
+    int dup_fd = dup(buffer_info->fd);
+    fprintf(stderr,"%s(%d): fd: %d dup_fd: %d \n",__func__,__LINE__, buffer_info->fd, dup_fd);
+    fprintf(stderr,"%s(%d): format: 0x%x width: %d height: %d \n",__func__,__LINE__, buffer_info->format, buffer_info->width, buffer_info->height);
     if(1 == IsFormatSupported(buffer_info->format))
         Bpp = GetFormatBpp(buffer_info->format);
     else
@@ -688,7 +705,7 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
 
     /* Import the gem handle for image BO */
     memset(&gemimport_req, 0, sizeof(gemimport_req));
-    gemimport_req.fd = buffer_info->fd;
+    gemimport_req.fd = dup_fd;
 
     ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &gemimport_req);
 
@@ -720,7 +737,7 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     }
 
     gbmbo                = &msm_gbmbo->base;
-    gbmbo->ion_fd        = buffer_info->fd;
+    gbmbo->ion_fd        = dup_fd;
     gbmbo->ion_metadata_fd = -1;
     gbmbo->handle.u32    = gemimport_req.handle;
     gbmbo->usage_flags   = usage;
@@ -785,6 +802,9 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
+    int dup_fd = dup(buffer_info->fd);
+    fprintf(stderr,"%s(%d): fd: %d dup_fd: %d metadata_fd: %d \n",__func__,__LINE__, buffer_info->fd, dup_fd, buffer_info->metadata_fd);
+    fprintf(stderr,"%s(%d): format: 0x%x width: %d height: %d \n",__func__,__LINE__, buffer_info->format, buffer_info->width, buffer_info->height);
     if(1 == IsFormatSupported(buffer_info->format))
         Bpp = GetFormatBpp(buffer_info->format);
     else
@@ -796,7 +816,7 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
 
     /* Import the gem handle for image BO */
     memset(&gemimport_req, 0, sizeof(gemimport_req));
-    gemimport_req.fd = buffer_info->fd;
+    gemimport_req.fd = dup_fd;
 
     ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &gemimport_req);
 
@@ -845,7 +865,7 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
     }
 
     gbmbo                = &msm_gbmbo->base;
-    gbmbo->ion_fd        = buffer_info->fd;
+    gbmbo->ion_fd        = dup_fd;
     gbmbo->ion_metadata_fd = buffer_info->metadata_fd;
     gbmbo->handle.u32    = gemimport_req.handle;
     gbmbo->usage_flags   = usage;
@@ -912,6 +932,9 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
+    int dup_fd = dup(buffer_info->fd);
+    fprintf(stderr,"%s(%d): fd: %d dup_fd: %d metadata_fd: %d \n",__func__,__LINE__, buffer_info->fd, dup_fd, buffer_info->metadata_fd);
+    fprintf(stderr,"%s(%d): format: 0x%x width: %d height: %d \n",__func__,__LINE__, buffer_info->format, buffer_info->width, buffer_info->height);
     if(1 == IsFormatSupported(buffer_info->format))
         Bpp = GetFormatBpp(buffer_info->format);
     else
@@ -923,7 +946,7 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
 
     /* Import the gem handle for image BO */
     memset(&gemimport_req, 0, sizeof(gemimport_req));
-    gemimport_req.fd = buffer_info->fd;
+    gemimport_req.fd = dup_fd;
 
     ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &gemimport_req);
 
@@ -971,25 +994,25 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
-    gbmbo                = &msm_gbmbo->base;
-    gbmbo->ion_fd        = buffer_info->fd;
+    gbmbo                  = &msm_gbmbo->base;
+    gbmbo->ion_fd          = dup_fd;
     gbmbo->ion_metadata_fd = buffer_info->metadata_fd;
-    gbmbo->handle.u32    = gemimport_req.handle;
-    gbmbo->usage_flags   = usage;
-    gbmbo->format        = buffer_info->format;
-    gbmbo->width         = buffer_info->width;
-    gbmbo->height        = buffer_info->height;
-    gbmbo->stride        = Bpp*aligned_width;
-    gbmbo->size          = size;
-    gbmbo->bo_destroy    = msmgbm_bo_destroy;
-    gbmbo->bo_get_fd     = msmgbm_bo_get_fd;
-    gbmbo->bo_get_device = msmgbm_bo_get_device;
-    gbmbo->bo_write      = msmgbm_bo_write;
-    msm_gbmbo->device    = msm_dev;
+    gbmbo->handle.u32      = gemimport_req.handle;
+    gbmbo->usage_flags     = usage;
+    gbmbo->format          = buffer_info->format;
+    gbmbo->width           = buffer_info->width;
+    gbmbo->height          = buffer_info->height;
+    gbmbo->stride          = Bpp*aligned_width;
+    gbmbo->size            = size;
+    gbmbo->bo_destroy      = msmgbm_bo_destroy;
+    gbmbo->bo_get_fd       = msmgbm_bo_get_fd;
+    gbmbo->bo_get_device   = msmgbm_bo_get_device;
+    gbmbo->bo_write        = msmgbm_bo_write;
+    msm_gbmbo->device      = msm_dev;
     msm_gbmbo->current_state   =  GBM_BO_STATE_FREE;
     gbmbo->metadata_handle.u32 = NULL;
-    msm_gbmbo->size      = size;
-    msm_gbmbo->magic     = QCMAGIC;
+    msm_gbmbo->size            = size;
+    msm_gbmbo->magic           = QCMAGIC;
 
     return gbmbo;
 
@@ -1928,6 +1951,14 @@ int msmgbm_perform(int operation, ... )
                 res=msmgbm_validate_device(gbm_dev);
             }
             break;
+        case GBM_PERFORM_GET_YUV_PLANE_INFO:
+            {
+                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
+                generic_buf_layout_t *buf_lyt= va_arg(args,generic_buf_layout_t *);
+
+                res=msmgbm_yuv_plane_info(gbo,buf_lyt);
+            }
+            break;
          default:
             break;
     }
@@ -2080,6 +2111,67 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     return res;
 }
 
+
+void get_yuv_sp_plane_info(uint32_t base, int width, int height, int bpp,
+                       generic_buf_layout_t *buf_lyt)
+{
+    unsigned int ystride, cstride;
+
+    ystride=width * bpp;
+    cstride=width * bpp;
+
+    buf_lyt->pixel_format;
+    buf_lyt->num_planes=MAX_YUV_PLANES;
+
+    buf_lyt->planes[0].top_left=(void*)base; //base address
+    buf_lyt->planes[1].top_left=(void*)(base + ystride * height);
+    buf_lyt->planes[2].top_left=(void*)(base + ystride * height + YUV_420_SP_BPP);
+    buf_lyt->planes[0].v_increment=ystride; //stride     in bytes
+    buf_lyt->planes[1].v_increment=cstride;
+    buf_lyt->planes[2].v_increment=cstride;
+    buf_lyt->planes[0].h_increment=CHROMA_STEP*bpp; //chroma step
+    buf_lyt->planes[1].h_increment=CHROMA_STEP*bpp;
+    buf_lyt->planes[2].h_increment=CHROMA_STEP*bpp;
+
+}
+
+
+int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
+    struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
+    void *base;
+    int res=GBM_ERROR_NONE;
+    unsigned int ystride, cstride;
+
+
+    if(!msm_gbm_bo || !buf_lyt)
+        return GBM_ERROR_BAD_HANDLE;
+
+    //If already mapped to the current process, then will use the same
+    base=msm_gbm_bo->cpuaddr;
+
+    if(!base)
+    {
+        base = mmap(NULL, gbo->size, PROT_READ|PROT_WRITE, MAP_SHARED,gbo->ion_fd, 0);
+        if (base == MAP_FAILED) {
+            fprintf(stderr,"%s(%d): Map failed \n %s\n",__func__,__LINE__,strerror(errno));
+            return GBM_ERROR_BAD_HANDLE;
+        }
+    }
+
+     switch(gbo->format){
+       //Semiplanar
+        default:
+        case GBM_FORMAT_YCbCr_420_SP:
+        case GBM_FORMAT_YCrCb_420_SP:
+        case GBM_FORMAT_YCbCr_420_SP_VENUS:
+        case GBM_FORMAT_NV12:
+        case GBM_FORMAT_NV12_ENCODEABLE: //Same as YCbCr_420_SP_VENUS
+             get_yuv_sp_plane_info(base, gbo->width, gbo->height,YUV_420_SP_BPP,buf_lyt);
+             break;
+     }
+
+    return res;
+}
 
 
 

@@ -81,6 +81,7 @@ extern "C" {
 
 #define GBM_METADATA_SET_S3DFORMAT            0x00000040 /*Param type to set S3D format field*/
 
+
 /**
  * These define the color space value for the Metadata Color space entry
  *
@@ -215,10 +216,6 @@ extern "C" {
 #define GBM_FORMAT_RAW16                                    fourcc_mod_code(QTI, 1)
 
 #define GBM_FORMAT_RAW10                                    fourcc_mod_code(QTI, 2)
-
-#define GBM_FORMAT_YCrCb_420_SP_ADRENO                      fourcc_mod_code(QTI, 3)
-
-#define GBM_FORMAT_YCbCr_420_SP_TILED                       fourcc_mod_code(QTI, 4)
 
 #define GBM_FORMAT_YV12                                     fourcc_mod_code(QTI, 5)
 
