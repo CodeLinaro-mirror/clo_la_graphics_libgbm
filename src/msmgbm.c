@@ -27,10 +27,6 @@
 #ifdef BUILD_HAS_WAYLAND_SUPPORT
 #include <wayland-server.h>
 #endif
-
-
-
-
 #define DRM_DEVICE_NAME "/dev/dri/card0"
 #define DRM_MODULE_NAME "msm_drm"
 #define ION_DEVICE_NAME "/dev/ion"
@@ -39,18 +35,18 @@
 #define CHROMA_STEP     2
 #define msmgbm_perform gbm_perform
 #define msmgbm_get_priv gbm_get_priv
-
-
 #define PAGE_SIZE (4096)
 #define ROUND_UP_PAGESIZE(x) (x + (PAGE_SIZE-1)) & ~(PAGE_SIZE-1)
 
+//Global variables
+int g_debug_level=LOG_INFO;
 
 //ION Helper Functions
 int ion_open(void)
 {
     int fd = open("/dev/ion", O_RDWR);
     if (fd < 0)
-        printf("open /dev/ion failed!\n");
+        LOG(LOG_ERR, "open /dev/ion failed!\n %s\n",strerror(errno));
     return fd;
 }
 
@@ -83,8 +79,7 @@ msmgbm_bo_get_fd(struct gbm_bo *bo)
         return bo->ion_fd;
     }
     else {
-        fprintf(stderr,"%s(%d): NULL or Invalid bo pointer\n",
-                                            __func__,__LINE__);
+        LOG(LOG_ERR, "NULL or Invalid bo pointer\n");
     return 0;
     }
 }
@@ -97,8 +92,7 @@ msmgbm_bo_get_device(struct gbm_bo *bo)
         return &msm_gbm_bo->device->base;
     }
     else {
-        fprintf(stderr,"%s(%d): NULL or Invalid bo pointer\n",
-                                            __func__,__LINE__);
+        LOG(LOG_ERR, "NULL or Invalid bo pointer\n");
         return NULL;
     }
 }
@@ -113,16 +107,14 @@ msmgbm_bo_write(struct gbm_bo *bo, const void *buf, size_t count)
         if(bo->usage_flags & GBM_BO_USE_WRITE) {
 
             if(count <=0 || count > msm_gbm_bo->size){
-                fprintf(stderr,"%s(%d): Invalid count bytes (%d)\n",
-                                            __func__,__LINE__,count);
+                LOG(LOG_ERR, "Invalid count bytes (%d)\n",count);
                 return -1;
             }
 
             if(msm_gbm_bo->cpuaddr == NULL)
             {
                 if(msmgbm_bo_cpu_map(bo) == NULL){
-                     fprintf(stderr,"%s(%d): Unable to Map to CPU, cannot \
-                                            write to BO\n",__func__,__LINE__);
+                     LOG(LOG_ERR, "Unable to Map to CPU, cannot write to BO\n");
                      return -1;
                 }
                 mappedNow =1;
@@ -136,12 +128,11 @@ msmgbm_bo_write(struct gbm_bo *bo, const void *buf, size_t count)
             return 0;
         }
         else {
-            fprintf(stderr,"%s(%d): Operation not allowed\n",__func__,__LINE__);
+            LOG(LOG_ERR,"Operation not allowed\n");
         }
     }
     else {
-        fprintf(stderr,"%s(%d): NULL or Invalid bo or buffer pointer\n",
-                                                        __func__,__LINE__);
+        LOG(LOG_ERR,"NULL or Invalid bo or buffer pointer\n");
     }
 
     return -1;
@@ -159,35 +150,30 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
 
     if(NULL != msm_gbm_bo){
 
-
-        GBM_DBG_LOG(stderr,"%s(%d): msm_gbm_bo->cpuaddr=0x%x\n",
-                            __func__,__LINE__,msm_gbm_bo->cpuaddr);
-        GBM_DBG_LOG(stderr,"%s(%d): msm_gbm_bo->mt_cpuaddr=0x%x\n",
-                            __func__,__LINE__,msm_gbm_bo->mt_cpuaddr);
-
+        LOG(LOG_DBG," \nmsm_gbm_bo->cpuaddr=0x%x\n msm_gbm_bo->mt_cpuaddr=0x%x\n",
+                                msm_gbm_bo->cpuaddr,msm_gbm_bo->mt_cpuaddr);
         /*
          * Perform unmap of both the BO buffer and Metadata
          * We are only handling CPU mapping here
          */
         if((msm_gbm_bo->cpuaddr != NULL)||(msm_gbm_bo->mt_cpuaddr != NULL))
             ret = msmgbm_bo_cpu_unmap(bo);
-        if(ret)
-            fprintf(stderr,"%s(%d): msmgbm_bo_cpu_unmap failed \n",
-                                                __func__,__LINE__);
 
+        if(ret)
+            LOG(LOG_ERR,"msmgbm_bo_cpu_unmap failed\n");
         /*
          * Close the fd's for both BO and Metadata
          */
         if(bo->ion_fd >= 0){
             if(close(bo->ion_fd))
-                fprintf(stderr,"%s(%d): Failed to Close bo->ion_fd=%d\n%s\n",
-                                        __func__,__LINE__,bo->ion_fd,strerror(errno));
+                LOG(LOG_ERR,"Failed to Close bo->ion_fd=%d\n %s\n",bo->ion_fd,
+                                                              strerror(errno));
         }
 
         if(bo->ion_metadata_fd >= 0){
             if(close(bo->ion_metadata_fd))
-                fprintf(stderr,"%s(%d): Failed to Close bo->ion_metadata_fd=%d\n %s\n",
-                                __func__,__LINE__,bo->ion_metadata_fd,strerror(errno));
+                LOG(LOG_ERR,"Failed to Close bo->ion_metadata_fd=%d\n %s\n",
+                                           bo->ion_metadata_fd,strerror(errno));
         }
 
         /*
@@ -197,17 +183,16 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
         if(bo->handle.u32){
             gem_close.handle=bo->handle.u32;
             if(ioctl(msm_gbm_bo->device->fd,DRM_IOCTL_GEM_CLOSE,&gem_close))
-                fprintf(stderr,"%s(%d): Failed to Close GEM Handle for BO=%p\n%s\n",
-                                    __func__,__LINE__,bo->handle.u32,strerror(errno));
+                LOG(LOG_ERR,"Failed to Close GEM Handle for BO=%p\n%s\n",
+                                              bo->handle.u32,strerror(errno));
         }
 
         memset(&gem_close, 0, sizeof(gem_close));
         if(bo->metadata_handle.u32){
             gem_close.handle=bo->metadata_handle.u32;
             if(ioctl(msm_gbm_bo->device->fd,DRM_IOCTL_GEM_CLOSE,&gem_close))
-                fprintf(stderr,"%s(%d): Failed to Close GEM Handle for BO=%p\n%s\n",
-                            __func__,__LINE__,bo->metadata_handle.u32,strerror(errno));
-
+                LOG(LOG_ERR,"Failed to Close GEM Meta Handle for BO=%p\n%s\n",
+                                              bo->metadata_handle.u32,strerror(errno));
         }
 
         memset(&handle_data, 0, sizeof(handle_data));
@@ -217,8 +202,7 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
         if(msm_gbm_bo->ion_handle > 0) {
             //Free the ION Handle since we have the fd to deal with
             if(ioctl(msm_gbm_bo->device->iondev_fd, ION_IOC_FREE, &handle_data)){
-                fprintf(stderr,"%s(%d): Failed to do ION_IOC_FREE  on BO Err:\n %s\n",
-                                                    __func__,__LINE__,strerror(errno));
+                LOG(LOG_ERR,"Failed to do ION_IOC_FREE  on BO Err:\n %s\n",strerror(errno));
             }
         }
 
@@ -228,8 +212,7 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
         if(msm_gbm_bo->ion_mt_handle > 0) {
             //Free the ION Handle since we have the fd to deal with
             if(ioctl(msm_gbm_bo->device->iondev_fd, ION_IOC_FREE, &handle_data)){
-                fprintf(stderr,"%s(%d): Failed to do ION_IOC_FREE  on BO Err:\n %s\n",
-                                                    __func__,__LINE__,strerror(errno));
+                LOG(LOG_ERR,"Failed to do ION_IOC_FREE  on Meta BO Err:\n %s\n",strerror(errno));
             }
         }
 
@@ -237,15 +220,13 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
          * Free the msm_gbo object
          */
         if(msm_gbm_bo != NULL){
-            GBM_DBG_LOG(stderr,"%s(%d):msm_gbm_bo handle to be freed for BO=%p\n",
-                                                    __func__,__LINE__,msm_gbm_bo);
+            LOG(LOG_DBG,"msm_gbm_bo handle to be freed for BO=%p\n",msm_gbm_bo);
             free(msm_gbm_bo);
             msm_gbm_bo = NULL;
         }
     }
     else
-        fprintf(stderr,"%s(%d): NULL or Invalid bo pointer\n",__func__,__LINE__);
-
+        LOG(LOG_ERR,"NULL or Invalid bo pointer\n");
 
 }
 
@@ -273,7 +254,7 @@ static int GetFormatBpp(uint32_t format)
         case GBM_FORMAT_YCbCr_420_SP_VENUS:
         case GBM_FORMAT_NV12_ENCODEABLE:
         case GBM_FORMAT_NV12:
-             GBM_DBG_LOG(stderr,"%s(%d):YUV format BPP\n",__func__,__LINE__);
+             LOG(LOG_DBG,"YUV format BPP\n");
             return 1;
         default:
             return 0;
@@ -299,7 +280,7 @@ static int IsFormatSupported(uint32_t format)
         case GBM_FORMAT_NV12_ENCODEABLE:
         case GBM_FORMAT_NV12:
             is_supported = 1;
-            GBM_DBG_LOG(stderr,"%s(%d):Valid format\n",__func__,__LINE__);
+            LOG(LOG_DBG,"Valid format\n");
             break;
         default:
             is_supported = 0;
@@ -370,18 +351,16 @@ msmgbm_bo_create(struct gbm_device *gbm,
 
     size=qry_size(&bufdesc,aligned_width,aligned_height);
 
-    GBM_DBG_LOG(stderr,"%s(%d):\n size=%d\n width=%d\n height=%d\n aligned_width=%d\n"
-                          " aligned_height=%d\n",__func__,__LINE__,size,width,height,
-                                                       aligned_width,aligned_height);
-
+    LOG(LOG_DBG,"\nsize=%d\nwidth=%d\nheight=%d\naligned_width=%d\n"
+         "aligned_height=%d\n",size,width,height,aligned_width,aligned_height);
 
     if(msm_dev == NULL){
-        fprintf(stderr,"%s(%d): INVALID Device pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR,"INVALID Device pointer\n");
         return NULL;
     }
 
     if(width  <= 0 || height <=0){
-        fprintf(stderr,"%s(%d): INVALID width or height\n",__func__,__LINE__);
+        LOG(LOG_ERR,"INVALID width or height\n");
         return NULL;
     }
 
@@ -389,8 +368,7 @@ msmgbm_bo_create(struct gbm_device *gbm,
         Bpp = GetFormatBpp(format);
     else
     {
-        fprintf(stderr,"%s(%d): Format (0x%x) not supported\n",
-                                                __func__,__LINE__,format);
+        LOG(LOG_ERR,"Format (0x%x) not supported\n",format);
         return NULL;
     }
 
@@ -431,48 +409,32 @@ msmgbm_bo_create(struct gbm_device *gbm,
 
         fd_data.handle = ionAllocData.handle;
         handle_data.handle = ionAllocData.handle;
-        GBM_DBG_LOG(stderr,"%s(%d): fd_data.handle:= %p\n",
-                            __func__,__LINE__,fd_data.handle);
-        GBM_DBG_LOG(stderr,"%s(%d): ionAllocData.handle:= %p\n",
-                            __func__,__LINE__,ionAllocData.handle);
-
-
+        LOG(LOG_DBG,"fd_data.handle:= %p\n",fd_data.handle);
+        LOG(LOG_DBG,"ionAllocData.handle:= %p\n",ionAllocData.handle);
 
         if(!(ioctl(msm_dev->iondev_fd, ION_IOC_MAP, &fd_data))){
 
-            GBM_DBG_LOG(stderr,"%s(%d): fd_data.fd:= %d\n",
-                                    __func__,__LINE__,fd_data.fd);
+            LOG(LOG_DBG,"fd_data.fd:= %d\n",fd_data.fd);
 
             //Do not mmap if it is secure operation.
             if(!(ionAllocData.flags & ION_FLAG_SECURE)) {
-
-
-
                 base = mmap(NULL,size, PROT_READ|PROT_WRITE, MAP_SHARED,
                         fd_data.fd, 0);
                 if(base == MAP_FAILED) {
-                    fprintf(stderr,"%s(%d): mmap failed memory on BO Err:\n %s\n",
-                                               __func__,__LINE__,strerror(errno));
+                    LOG(LOG_ERR,"mmap failed memory on BO Err:\n%s\n",strerror(errno));
                     ioctl(msm_dev->iondev_fd, ION_IOC_FREE, &handle_data);
                     return NULL;
                 }
-
-                GBM_DBG_LOG(stderr,"%s(%d): BO Mapped Addr:= %p\n",
-                                                __func__,__LINE__,base);
-
+                LOG(LOG_DBG,"BO Mapped Addr:= %p\n",base);
             }
         }else{
-
-            fprintf(stderr,"%s(%d): ION_IOC_MAP failed on  BO Err:\n %s\n",
-                                        __func__,__LINE__,strerror(errno));
+            LOG(LOG_ERR,"ION_IOC_MAP failed on BO Err:\n%s\n",strerror(errno));
             ioctl(msm_dev->iondev_fd, ION_IOC_FREE, &handle_data);
             return NULL;
         }
 
     }else{
-
-        fprintf(stderr,"%s(%d): Failed ION_IOC_ALLOC  on BO Err:\n %s\n",
-                                        __func__,__LINE__,strerror(errno));
+        LOG(LOG_ERR,"Failed ION_IOC_ALLOC on BO Err:\n%s\n",strerror(errno));
         return NULL;
     }
 
@@ -487,29 +449,25 @@ msmgbm_bo_create(struct gbm_device *gbm,
             drm_args.fd = fd_data.fd;
             if(ioctl(msm_dev->fd,DRM_IOCTL_PRIME_FD_TO_HANDLE, &drm_args))
             {
-                fprintf(stderr,"%s(%d): DRM_IOCTL_PRIME_FD_TO_HANDLE failed =%d\n %s\n",
-                                            __func__,__LINE__,fd_data.fd,strerror(errno));
+                LOG(LOG_ERR,"DRM_IOCTL_PRIME_FD_TO_HANDLE failed =%d\n%s\n",
+                                                          fd_data.fd,strerror(errno));
                 return NULL;
             }
         }
         else
         {
-            fprintf(stderr,"%s(%d): ION_IOC_MAP failed on BO Err:\n %s\n",
-                                        __func__,__LINE__,strerror(errno));
+            LOG(LOG_ERR,"ION_IOC_MAP failed on BO Err:\n%s\n",strerror(errno));
             return NULL;
         }
 
     }else
     {
-        fprintf(stderr,"%s(%d): DRM open failed error = %d\n %s\n",
-                                __func__,__LINE__,strerror(errno));
+        LOG(LOG_ERR,"DRM open failed error = %d\n%s\n",strerror(errno));
         return NULL;
     }
 
     gem_handle=drm_args.handle;
-    GBM_DBG_LOG(stderr,"%s(%d): Gem Handle for BO =:%p\n",
-                            __func__,__LINE__,gem_handle);
-
+    LOG(LOG_DBG,"Gem Handle for BO =:%p\n",gem_handle);
 #if 0
 
     //Free the ION Handle since we have the fd to deal with
@@ -519,7 +477,6 @@ msmgbm_bo_create(struct gbm_device *gbm,
         return NULL;
     }
 #endif
-
 
     /* To get ion_fd and gem handle for the metadata structure
      * Alignment of the buffer is fixed to Page size
@@ -547,32 +504,25 @@ msmgbm_bo_create(struct gbm_device *gbm,
 
         if((ioctl(msm_dev->iondev_fd, ION_IOC_MAP, &mt_fd_data)) == 0){
 
-            GBM_DBG_LOG(stderr,"%s(%d): mt_fd_data.fd:= %d\n",
-                                __func__,__LINE__,mt_fd_data.fd);
-
+            LOG(LOG_DBG,"mt_fd_data.fd:= %d\n",mt_fd_data.fd);
 
             mt_base = mmap(NULL, mt_size, PROT_READ|PROT_WRITE, MAP_SHARED, mt_fd_data.fd, 0);
             if(mt_base == MAP_FAILED) {
-                fprintf(stderr,"%s(%d): Failed to do  mapping on Metadata BO Err:\n %s\n",
-                                                        __func__,__LINE__,strerror(errno));
+                LOG(LOG_ERR,"Failed to do  mapping on Metadata BO Err:\n%s\n",strerror(errno));
                 ioctl(msm_dev->iondev_fd, ION_IOC_FREE, &mt_handle_data);
                 return NULL;
             }
-            GBM_DBG_LOG(stderr,"%s(%d): MT_BO Mapped Addr:= %p\n",
-                                            __func__,__LINE__,mt_base);
-
+            LOG(LOG_DBG,"MT_BO Mapped Addr:= %p\n",mt_base);
         }else
         {
-            fprintf(stderr,"%s(%d): ION_IOC_MAP failed on Metadata BO Err:\n %s\n",
-                                                __func__,__LINE__,strerror(errno));
+            LOG(LOG_ERR,"ION_IOC_MAP failed on Metadata BO Err:\n%s\n",strerror(errno));
             ioctl(msm_dev->iondev_fd, ION_IOC_FREE, &mt_handle_data);
             return NULL;
         }
 
     }else
     {
-        fprintf(stderr,"%s(%d): Failed ION_IOC_ALLOC on Metadata BO Err:\n %s\n",
-                                                __func__,__LINE__,strerror(errno));
+        LOG(LOG_ERR,"Failed ION_IOC_ALLOC on Metadata BO Err:\n%s\n",strerror(errno));
         return NULL;
     }
 
@@ -586,22 +536,18 @@ msmgbm_bo_create(struct gbm_device *gbm,
         drm_args.fd = mt_fd_data.fd;
         if(ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &drm_args))
         {
-            fprintf(stderr,"%s(%d): failed to import gem_handle for Metadata from prime_fd=%d\n %s\n",
-                                                        __func__,__LINE__,mt_fd_data.fd,strerror(errno));
-            //close(drm_fd);
+            LOG(LOG_ERR,"failed to import gem_handle for Metadata from prime_fd=%d\n%s\n",strerror(errno));
             return NULL;
         }
     }
     else
     {
-        fprintf(stderr,"%s(%d): ION_IOC_MAP failed for Metadata Err: \n %s\n",
-                                            __func__,__LINE__,strerror(errno));
+        LOG(LOG_ERR,"ION_IOC_MAP failed for Metadata Err:\n%s\n",strerror(errno));
         return NULL;
     }
 
     mt_gem_handle=drm_args.handle;
-    fprintf(stderr,"%s(%d): Gem Handle for Metadata =:%p\n",__func__,__LINE__,mt_gem_handle);
-
+    LOG(LOG_DBG,"Gem Handle for Metadata =:%p\n",mt_gem_handle);
 
 #if 0
 
@@ -621,7 +567,7 @@ msmgbm_bo_create(struct gbm_device *gbm,
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
     if (msm_gbmbo == NULL) {
-        fprintf(stderr,"%s(%d): Unable to allocate BO OoM\n",__func__,__LINE__);
+        LOG(LOG_ERR,"Unable to allocate BO\n");
         return NULL;
     }
 
@@ -676,30 +622,30 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     unsigned int aligned_height;
 
     if (buffer_info == NULL){
-        fprintf(stderr, "%s(%d): INVALID buffer_info\n",__func__,__LINE__);
+        LOG(LOG_ERR,"INVALID buffer_info\n");
         return NULL;
     }
 
     if(msm_dev == NULL){
-        fprintf(stderr,"%s(%d): INVALID Device pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR,"INVALID Device pointer\n");
         return NULL;
     }
 
     if(buffer_info->fd < 0)
     {
-        fprintf(stderr,"%s(%d): INVALID File descriptor(%d)\n",__func__,__LINE__, buffer_info->fd);
+        LOG(LOG_ERR,"INVALID File descriptor=%d\n",buffer_info->fd);
         return NULL;
     }
 
     int dup_fd = dup(buffer_info->fd);
+
     fprintf(stderr,"%s(%d): fd: %d dup_fd: %d \n",__func__,__LINE__, buffer_info->fd, dup_fd);
-    fprintf(stderr,"%s(%d): format: 0x%x width: %d height: %d \n",__func__,__LINE__, buffer_info->format, buffer_info->width, buffer_info->height);
+    LOG(LOG_DBG,"format: 0x%x width: %d height: %d\n",buffer_info->format, buffer_info->width, buffer_info->height);
     if(1 == IsFormatSupported(buffer_info->format))
         Bpp = GetFormatBpp(buffer_info->format);
     else
     {
-        fprintf(stderr,"%s(%d): Format (0x%x) not supported\n",
-                                            __func__,__LINE__,buffer_info->format);
+        LOG(LOG_ERR,"Format (0x%x) not supported\n",buffer_info->format);
         return NULL;
     }
 
@@ -710,8 +656,7 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &gemimport_req);
 
     if (ret != 0){
-        fprintf(stderr,"%s(%d): PRIME FD to Handle failed on device(%x), error = %d\n",
-                                                            __func__,__LINE__,msm_dev,ret);
+        LOG(LOG_ERR,"PRIME FD to Handle failed on device(%x), error = %d\n",msm_dev,ret);
         return NULL;
     }
 
@@ -732,7 +677,7 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
     if (msm_gbmbo == NULL) {
-        fprintf(stderr,"%s(%d): Unable to allocate BO OoM\n",__func__,__LINE__);
+        LOG(LOG_ERR,"Unable to allocate BO\n");
         return NULL;
     }
 
@@ -781,36 +726,36 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
 
     resource = (struct wl_resource*)(buffer);
     if (resource == NULL){
-        fprintf(stderr, "%s(%d): INVALID buffer_info\n",__func__,__LINE__);
+        LOG(LOG_ERR,"INVALID buffer_info\n");
         return NULL;
     }
 
     if(msm_dev == NULL){
-        fprintf(stderr,"%s(%d): INVALID Device pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR,"INVALID Device pointer\n");
         return NULL;
     }
 
     buffer_info = wl_resource_get_user_data(resource);
     if (buffer_info == NULL){
-        fprintf(stderr, "%s(%d): INVALID buffer\n",__func__,__LINE__);
+        LOG(LOG_ERR,"INVALID buffer\n");
         return NULL;
     }
 
     if(buffer_info->fd < 0)
     {
-        fprintf(stderr,"%s(%d): INVALID File descriptor(%d)\n",__func__,__LINE__, buffer_info->fd);
-        return NULL;
+       LOG(LOG_ERR,"INVALID File descriptor(%d)\n",buffer_info->fd);
+       return NULL;
     }
 
     int dup_fd = dup(buffer_info->fd);
     fprintf(stderr,"%s(%d): fd: %d dup_fd: %d metadata_fd: %d \n",__func__,__LINE__, buffer_info->fd, dup_fd, buffer_info->metadata_fd);
-    fprintf(stderr,"%s(%d): format: 0x%x width: %d height: %d \n",__func__,__LINE__, buffer_info->format, buffer_info->width, buffer_info->height);
+    LOG(LOG_DBG,"format: 0x%x width: %d height: %d\n",buffer_info->format, buffer_info->width, buffer_info->height);
     if(1 == IsFormatSupported(buffer_info->format))
         Bpp = GetFormatBpp(buffer_info->format);
     else
     {
-        fprintf(stderr,"%s(%d): Format (0x%x) not supported\n",
-                                                __func__,__LINE__,buffer_info->format);
+        LOG(LOG_ERR," Format (0x%x) not supported\n",
+                                                buffer_info->format);
         return NULL;
     }
 
@@ -821,26 +766,23 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
     ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &gemimport_req);
 
     if (ret != 0){
-        fprintf(stderr,"%s(%d): PRIME FD to Handle failed on device(%x), error = %d\n",
-                                                            __func__,__LINE__,msm_dev,ret);
+        LOG(LOG_ERR,"PRIME FD to Handle failed on device(%x), error = %d\n",msm_dev,ret);
         return NULL;
     }
 
     memset(&mtdadta_gemimport_req, 0, sizeof(mtdadta_gemimport_req));
 
     if(buffer_info->metadata_fd < 0)
-        fprintf(stderr,"%s(%d): INVALID Metadata File descriptor provided(%d)\n",__func__,__LINE__, buffer_info->metadata_fd);
+        LOG(LOG_ERR,"INVALID Metadata File descriptor provided(%d)\n",buffer_info->metadata_fd);
     else
     {
-
         /* Import the gem handle for metadata BO */
         mtdadta_gemimport_req.fd = buffer_info->metadata_fd;
 
         ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &mtdadta_gemimport_req);
 
         if (ret != 0){
-            fprintf(stderr,"%s(%d): PRIME FD to Handle failed on device(%x), error = %d\n",
-                                                                __func__,__LINE__,msm_dev,ret);
+            LOG(LOG_ERR,"PRIME FD to Handle failed on device(%x), error = %d\n",msm_dev,ret);
             return NULL;
         }
     }
@@ -860,7 +802,7 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
     if (msm_gbmbo == NULL) {
-        fprintf(stderr,"%s(%d): Unable to allocate BO OoM\n",__func__,__LINE__);
+        LOG(LOG_ERR,"Unable to allocate BO\n");
         return NULL;
     }
 
@@ -893,7 +835,7 @@ msmgbm_bo_import_egl_image(struct msmgbm_device *msm_dev,
                                                       void *buffer, uint32_t usage)
 {
     //TODO: Need to know how to get either a name or FD for this egl image
-    fprintf(stderr,"GBM_BO_IMPORT_EGL_IMAGE not supported\n");
+    LOG(LOG_ERR,"GBM_BO_IMPORT_EGL_IMAGE not supported\n");
     return NULL;
 }
 
@@ -917,30 +859,30 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
 
     buffer_info = (struct gbm_buf_info*)(buffer);
     if (buffer_info == NULL){
-        fprintf(stderr, "%s(%d): INVALID buffer_info\n",__func__,__LINE__);
+        LOG(LOG_ERR, "INVALID buffer_info\n");
         return NULL;
     }
 
     if(msm_dev == NULL){
-        fprintf(stderr,"%s(%d): INVALID Device pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR,"INVALID Device pointer\n");
         return NULL;
     }
 
     if(buffer_info->fd < 0)
     {
-        fprintf(stderr,"%s(%d): INVALID File descriptor(%d)\n",__func__,__LINE__, buffer_info->fd);
+        LOG(LOG_ERR,"INVALID File descriptor(%d)\n", buffer_info->fd);
         return NULL;
     }
 
     int dup_fd = dup(buffer_info->fd);
-    fprintf(stderr,"%s(%d): fd: %d dup_fd: %d metadata_fd: %d \n",__func__,__LINE__, buffer_info->fd, dup_fd, buffer_info->metadata_fd);
-    fprintf(stderr,"%s(%d): format: 0x%x width: %d height: %d \n",__func__,__LINE__, buffer_info->format, buffer_info->width, buffer_info->height);
+
+    LOG(LOG_DBG," format: 0x%x width: %d height: %d \n", buffer_info->format, buffer_info->width, buffer_info->height);
     if(1 == IsFormatSupported(buffer_info->format))
         Bpp = GetFormatBpp(buffer_info->format);
     else
     {
-        fprintf(stderr,"%s(%d): Format (0x%x) not supported\n",
-                                                    __func__,__LINE__,buffer_info->format);
+        LOG(LOG_ERR,"Format (0x%x) not supported\n",
+                                                    buffer_info->format);
         return NULL;
     }
 
@@ -951,15 +893,15 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &gemimport_req);
 
     if (ret != 0){
-        fprintf(stderr,"%s(%d): PRIME FD to Handle failed on device(%x), error = %d\n",
-                                                            __func__,__LINE__,msm_dev,ret);
+        LOG(LOG_ERR,"PRIME FD to Handle failed on device(%x), error = %d\n",
+                                                            msm_dev,ret);
         return NULL;
     }
 
     memset(&mtdadta_gemimport_req, 0, sizeof(mtdadta_gemimport_req));
 
     if(buffer_info->metadata_fd < 0)
-        fprintf(stderr,"%s(%d): INVALID Metadata File descriptor provided(%d)\n",__func__,__LINE__, buffer_info->metadata_fd);
+        LOG(LOG_ERR,"INVALID Metadata File descriptor provided(%d)\n", buffer_info->metadata_fd);
     else
     {
 
@@ -969,8 +911,8 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
         ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &mtdadta_gemimport_req);
 
         if (ret != 0){
-            fprintf(stderr,"%s(%d): PRIME FD to Handle failed on device(%x), error = %d\n",
-                                                                __func__,__LINE__,msm_dev,ret);
+            LOG(LOG_ERR,"PRIME FD to Handle failed on device(%x), error = %d\n",
+                                                                   msm_dev,ret);
             return NULL;
         }
     }
@@ -990,7 +932,7 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
     if (msm_gbmbo == NULL) {
-        fprintf(stderr,"%s(%d): Unable to allocate BO OoM\n",__func__,__LINE__);
+        LOG(LOG_ERR," Unable to allocate BO OoM\n");
         return NULL;
     }
 
@@ -1027,32 +969,32 @@ msmgbm_bo_import(struct gbm_device *gbm,
      struct msmgbm_device *msm_dev = to_msmgbm_device(gbm);
 
     if(msm_dev == NULL){
-        fprintf(stderr,"%s(%d): INVALID Device pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR," INVALID Device pointer\n");
         return NULL;
     }
 
-    fprintf(stderr,"%s(%d):msmgbm_bo_import invoked\n",__func__,__LINE__);
+    fprintf(stderr,"msmgbm_bo_import invoked\n");
 
      switch(type){
      case GBM_BO_IMPORT_FD:
-         fprintf(stderr,"%s(%d):msmgbm_bo_import_fd invoked\n",__func__,__LINE__);
+         fprintf(stderr,"msmgbm_bo_import_fd invoked\n");
          return msmgbm_bo_import_fd(msm_dev,buffer,usage);
          break;
      case GBM_BO_IMPORT_WL_BUFFER:
-         fprintf(stderr,"%s(%d):msmgbm_bo_import_wl_buffer invoked\n",__func__,__LINE__);
+         fprintf(stderr,"msmgbm_bo_import_wl_buffer invoked\n");
          return msmgbm_bo_import_wl_buffer(msm_dev,buffer,  usage);
          break;
      case GBM_BO_IMPORT_EGL_IMAGE:
-        fprintf(stderr,"%s(%d):msmgbm_bo_import_image invoked\n",__func__,__LINE__);
+        fprintf(stderr,"msmgbm_bo_import_image invoked\n");
         return msmgbm_bo_import_egl_image(msm_dev,buffer, usage);
         break;
      case GBM_BO_IMPORT_GBM_BUF_TYPE:
-        fprintf(stderr,"%s(%d):msmgbm_bo_import_gbm_buf invoked\n",__func__,__LINE__);
+        fprintf(stderr,"msmgbm_bo_import_gbm_buf invoked\n");
         return msmgbm_bo_import_gbm_buf(msm_dev,buffer, usage);
         break;
      default:
-         fprintf(stderr,"%s(%d): Invalid buffer type (%d), error = %d\n",
-                                                    __func__,__LINE__,type);
+         fprintf(stderr," Invalid buffer type (%d), error = %d\n",
+                                                    type);
          return NULL;
      }
 }
@@ -1083,7 +1025,7 @@ msmgbm_surface_destroy(struct gbm_surface *surf)
         msm_gbm_surf = NULL;
     }
     else {
-         fprintf(stderr,"%s(%d): NULL or Invalid surface pointer\n",__func__,__LINE__);
+         LOG(LOG_ERR," NULL or Invalid surface pointer\n");
     }
 
     return;
@@ -1107,7 +1049,7 @@ msmgbm_surface_lock_front_buffer(struct gbm_surface *surf)
                 return &msm_gbm_surface->bo[index]->base;
             }
         }
-        fprintf(stderr,"%s(%d):No Front BO found\n",__func__,__LINE__);
+        LOG(LOG_ERR,"No Front BO found\n");
 #else
         for(index =0; index < NUM_BACK_BUFFERS; index++)
         {
@@ -1119,11 +1061,11 @@ msmgbm_surface_lock_front_buffer(struct gbm_surface *surf)
                 return  &msm_gbm_surface->bo[index]->base;
             }
         }
-        fprintf(stderr,"%s(%d):No Front BO found\n",__func__,__LINE__);
+        LOG(LOG_ERR,"No Front BO found\n");
 #endif
     }
     else {
-        fprintf(stderr,"%s(%d): NULL or Invalid surface pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR," NULL or Invalid surface pointer\n");
     }
     return NULL;
 }
@@ -1136,7 +1078,7 @@ msmgbm_surface_release_buffer(struct gbm_surface *surf, struct gbm_bo *bo)
     int index =0;
 
     if((msm_gbm_surf == NULL) || (msm_gbm_bo == NULL)) {
-         fprintf(stderr,"%s(%d): Invalid surface or BO pointer\n",__func__,__LINE__);
+         LOG(LOG_ERR," Invalid surface or BO pointer\n");
          return;
     }
 
@@ -1152,7 +1094,7 @@ msmgbm_surface_release_buffer(struct gbm_surface *surf, struct gbm_bo *bo)
            return;
         }
     }
-    fprintf(stderr,"%s(%d):Invalid Input BO, BO is not locked\n",__func__,__LINE__);
+    LOG(LOG_ERR,"Invalid Input BO, BO is not locked\n");
 #else
     for(index=0;index < NUM_BACK_BUFFERS;index++)
     {
@@ -1164,7 +1106,7 @@ msmgbm_surface_release_buffer(struct gbm_surface *surf, struct gbm_bo *bo)
             return;
         }
     }
-   fprintf(stderr,"%s(%d):Invalid Input BO, BO is not locked\n",__func__,__LINE__);
+   LOG(LOG_ERR,"Invalid Input BO, BO is not locked\n");
 #endif
 }
 
@@ -1190,7 +1132,7 @@ msmgbm_surface_has_free_buffers(struct gbm_surface *surf)
 #endif
     }
     else {
-         fprintf(stderr,"%s(%d): NULL or Invalid surface pointer\n",__func__,__LINE__);
+         LOG(LOG_ERR," NULL or Invalid surface pointer\n");
     }
     return 0;
 }
@@ -1209,19 +1151,19 @@ msmgbm_surface_create(struct gbm_device *gbm,
 #endif
 
     if(msm_dev == NULL){
-        fprintf(stderr,"%s(%d): INVALID device pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR," INVALID device pointer\n");
         return NULL;
     }
 
     if(width  <= 0 || height <=0){
-        fprintf(stderr,"%s(%d): INVALID width or height\n",__func__,__LINE__);
+        LOG(LOG_ERR," INVALID width or height\n");
         return NULL;
     }
 
     msm_gbmsurf = (struct msmgbm_surface *)calloc(1, sizeof(struct msmgbm_surface));
 
     if (msm_gbmsurf == NULL) {
-        fprintf(stderr,"%s(%d): Unable to allocate Surface OoM\n",__func__,__LINE__);
+        LOG(LOG_ERR," Unable to allocate Surface OoM\n");
         return NULL;
     }
 
@@ -1241,7 +1183,7 @@ msmgbm_surface_create(struct gbm_device *gbm,
     for(index =0; index < NUM_BACK_BUFFERS; index++) {
        msm_gbmsurf->bo[index] = to_msmgbm_bo(msmgbm_bo_create( gbm, width, height, format, usage));
        if(msm_gbmsurf->bo[index] == NULL){
-           fprintf(stderr,"%s(%d): Unable to create Surface BO %d\n",__func__,__LINE__, index);
+           LOG(LOG_ERR," Unable to create Surface BO %d\n", index);
            free_surface_bo(msm_gbmsurf, index);
            return NULL;
        }
@@ -1262,7 +1204,7 @@ msmgbm_device_is_format_supported(struct gbm_device *gbm,
             return 1;
     }
     else {
-         fprintf(stderr,"%s(%d): NULL or Invalid device pointer\n",__func__,__LINE__);
+         LOG(LOG_ERR," NULL or Invalid device pointer\n");
     }
     return 0;
 }
@@ -1286,7 +1228,7 @@ msmgbm_device_destroy(struct gbm_device *gbm)
     }
     else {
 
-         fprintf(stderr,"%s(%d): NULL or Invalid device pointer\n",__func__,__LINE__);
+         LOG(LOG_ERR," NULL or Invalid device pointer\n");
     }
     return;
 }
@@ -1303,6 +1245,9 @@ msmgbm_device_create(int fd)
         return NULL;
     }
 
+    //Update the debug level here
+    config_dbg_lvl();
+
    //Instantiate the platform wrapper cpp object
    if(platform_wrap_instnce())
      return NULL;
@@ -1312,7 +1257,7 @@ msmgbm_device_create(int fd)
     msm_gbmdevice->iondev_fd=ion_open();
     if (msm_gbmdevice->iondev_fd < 0){
 
-        fprintf(stderr,"%s(%d): Failed to open ION device\n",__func__,__LINE__);
+        LOG(LOG_ERR," Failed to open ION device\n");
         return NULL;
     }
 
@@ -1330,14 +1275,14 @@ msmgbm_device_create(int fd)
     return gbmdevice;
 }
 
-struct gbm_backendpriv msm_priv = {
+struct gbm_backendpriv g_msm_priv = {
    .backend_name = "msm_drm", //As this will be using MSM DRM
    .create_device = msmgbm_device_create,
 };
 
 struct gbm_backendpriv *msmgbm_get_priv(void)
 {
-    return &msm_priv;
+    return &g_msm_priv;
 }
 
 //$this API Vs QCMAGIC
@@ -1346,7 +1291,7 @@ unsigned int msmgbm_device_get_magic(struct gbm_device *dev)
     struct msmgbm_device *msm_dev = to_msmgbm_device( dev);
 
     if(msm_dev == NULL){
-        fprintf(stderr,"%s(%d): NULL or Invalid device pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR," NULL or Invalid device pointer\n");
         return 0;
     }
     else
@@ -1358,8 +1303,8 @@ unsigned int msmgbm_device_get_magic(struct gbm_device *dev)
         ret = ioctl(msm_dev->fd, DRM_IOCTL_GET_MAGIC, &auth);
         if (ret)
         {
-            fprintf(stderr,"%s(%d): GET_MAGIC failed for device (%x)\n %s\n",
-                                    __func__,__LINE__,msm_dev,strerror(errno));
+            LOG(LOG_ERR," GET_MAGIC failed for device (%x)\n %s\n",
+                                    msm_dev,strerror(errno));
             return 0;
         }
         return auth.magic;
@@ -1385,8 +1330,8 @@ int msmgbm_surface_set_front_bo(struct gbm_surface *surf, struct gbm_bo *bo)
                      return GBM_ERROR_NONE;
             }
         }
-        fprintf(stderr,"%s(%d): INVALID BO, Passed BO was not obtained using \
-                                msmgbm_surface_get_free_bo\n",__func__,__LINE__);
+        LOG(LOG_ERR," INVALID BO, Passed BO was not obtained using \
+                                msmgbm_surface_get_free_bo\n");
         return GBM_ERROR_NO_RESOURCES;
 #else
         for(index =0; index < NUM_BACK_BUFFERS; index++)
@@ -1399,13 +1344,13 @@ int msmgbm_surface_set_front_bo(struct gbm_surface *surf, struct gbm_bo *bo)
                 return GBM_ERROR_NONE;
             }
         }
-        fprintf(stderr,"%s(%d): NO Free BO slot found!!\n",__func__,__LINE__);
+        LOG(LOG_ERR," NO Free BO slot found!!\n");
        return GBM_ERROR_NO_RESOURCES;
 #endif
     }
     else
     {
-         fprintf(stderr,"%s(%d): INVALID BO or Surface pointer\n",__func__,__LINE__);
+         LOG(LOG_ERR," INVALID BO or Surface pointer\n");
          return GBM_ERROR_BAD_HANDLE;
     }
 }
@@ -1427,18 +1372,18 @@ struct gbm_bo* msmgbm_surface_get_free_bo(struct gbm_surface *surf)
                     return &msm_gbm_surface->bo[index]->base;
                 }
             }
-            fprintf(stderr,"%s(%d): NO Free BO found!!\n",__func__,__LINE__);
+            LOG(LOG_ERR," NO Free BO found!!\n");
     }
     else
     {
-        fprintf(stderr,"%s(%d): NULL or Invalid surface pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR," NULL or Invalid surface pointer\n");
     }
     return NULL;
 }
 #else
 struct gbm_bo* msmgbm_surface_get_free_bo(struct gbm_surface *surf)
 {
-     fprintf(stderr,"%s(%d): This API is not supported.\n",__func__,__LINE__);
+     LOG(LOG_ERR," This API is not supported.\n");
      return NULL;
 }
 #endif
@@ -1466,13 +1411,13 @@ void* msmgbm_bo_cpu_map(struct gbm_bo *bo)
         if(msm_gbm_bo->cpuaddr == ((void *)-1))
         {
               msm_gbm_bo->cpuaddr = NULL;
-              fprintf(stderr,"%s(%d): CPU MAP FAILED for BO(%x)\n",__func__,__LINE__,bo);
+              LOG(LOG_ERR," CPU MAP FAILED for BO(%x)\n",bo);
         }
 
     }
     else
     {
-        fprintf(stderr,"%s(%d): NULL or Invalid bo pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR," NULL or Invalid bo pointer\n");
         msm_gbm_bo->cpuaddr = NULL;
     }
 
@@ -1488,22 +1433,22 @@ int msmgbm_bo_cpu_unmap(struct gbm_bo *bo)
         if (msm_gbm_bo->cpuaddr != NULL)
         {
 
-            GBM_DBG_LOG(stderr,"%s(%d): unmapping msm_gbm_bo->cpuaddr=0x%x\n",
-                                           __func__,__LINE__,msm_gbm_bo->cpuaddr);
+            LOG(LOG_DBG," unmapping msm_gbm_bo->cpuaddr=0x%x\n",
+                                           msm_gbm_bo->cpuaddr);
             if(munmap((void *)msm_gbm_bo->cpuaddr, bo->size))
-                fprintf(stderr,"%s(%d): munmap failed for msm_gbm_bo->cpuaddr=0x%x\n",
-                                                __func__,__LINE__,msm_gbm_bo->cpuaddr);
+                LOG(LOG_ERR," munmap failed for msm_gbm_bo->cpuaddr=0x%x\n",
+                                                msm_gbm_bo->cpuaddr);
         }
         msm_gbm_bo->cpuaddr = NULL;
 
         //Metadata buffer
         if (msm_gbm_bo->mt_cpuaddr != NULL)
         {
-            GBM_DBG_LOG(stderr,"%s(%d): unmapping msm_gbm_bo->mt_cpuaddr=0x%x\n",
-                                           __func__,__LINE__,msm_gbm_bo->mt_cpuaddr);
+            LOG(LOG_DBG," unmapping msm_gbm_bo->mt_cpuaddr=0x%x\n",
+                                           msm_gbm_bo->mt_cpuaddr);
             if(munmap((void *)msm_gbm_bo->mt_cpuaddr, msm_gbm_bo->mt_size))
-                fprintf(stderr,"%s(%d): munmap failed for msm_gbm_bo->mt_cpuaddr=0x%x\n",
-                                                __func__,__LINE__,msm_gbm_bo->mt_cpuaddr);
+                LOG(LOG_ERR," munmap failed for msm_gbm_bo->mt_cpuaddr=0x%x\n",
+                                                msm_gbm_bo->mt_cpuaddr);
         }
         msm_gbm_bo->mt_cpuaddr = NULL;
 
@@ -1511,7 +1456,7 @@ int msmgbm_bo_cpu_unmap(struct gbm_bo *bo)
     }
     else
     {
-        fprintf(stderr,"%s(%d): NULL or Invalid bo pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR," NULL or Invalid bo pointer\n");
         return GBM_ERROR_BAD_HANDLE;
     }
 }
@@ -1544,7 +1489,7 @@ size_t msmgbm_bo_get_size(struct gbm_bo *bo)
     }
     else
     {
-        fprintf(stderr,"%s(%d): NULL or Invalid bo pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR," NULL or Invalid bo pointer\n");
         return GBM_ERROR_BAD_HANDLE;
     }
 }
@@ -1607,7 +1552,7 @@ int  msmgbm_device_authenticate_magic(struct gbm_device *dev, drm_magic_t magic)
     struct msmgbm_device *msm_dev = to_msmgbm_device(dev);
 
     if(msm_dev == NULL){
-        fprintf(stderr,"%s(%d): NULL or Invalid device pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR," NULL or Invalid device pointer\n");
         return GBM_ERROR_BAD_HANDLE;
     }
     else
@@ -1620,8 +1565,8 @@ int  msmgbm_device_authenticate_magic(struct gbm_device *dev, drm_magic_t magic)
         ret = ioctl(msm_dev->fd, DRM_IOCTL_AUTH_MAGIC, &auth);
         if (ret)
         {
-            fprintf(stderr,"%s(%d): AUTH_MAGIC failed for device (%x)\n %s\n",
-                                    __func__,__LINE__,msm_dev,strerror(errno));
+            LOG(LOG_ERR," AUTH_MAGIC failed for device (%x)\n %s\n",
+                                    msm_dev,strerror(errno));
             return GBM_ERROR_BAD_VALUE;
         }
     }
@@ -1641,13 +1586,13 @@ struct gbm_bo*  msmgbm_bo_import_from_name(struct gbm_device *dev, unsigned int 
 
 
     if(NULL == msm_dev){
-        fprintf(stderr,"%s(%d): INVALID Device pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR," INVALID Device pointer\n");
         return NULL;
     }
 
     if(0 > fd)
     {
-        fprintf(stderr,"%s(%d): INVALID File descriptor(%d)\n",__func__,__LINE__, name);
+        LOG(LOG_ERR," INVALID File descriptor(%d)\n", name);
         return NULL;
     }
 
@@ -1657,15 +1602,15 @@ struct gbm_bo*  msmgbm_bo_import_from_name(struct gbm_device *dev, unsigned int 
     ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &gemimport_req);
 
     if (ret != 0){
-        fprintf(stderr,"%s(%d): PRIME FD to Handle failed on device(%x), error = %d\n",
-                                                        __func__,__LINE__,msm_dev,ret);
+        LOG(LOG_ERR," PRIME FD to Handle failed on device(%x), error = %d\n",
+                                                        msm_dev,ret);
         return NULL;
     }
 
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
     if (msm_gbmbo == NULL) {
-        fprintf(stderr,"%s(%d): Unable to allocate BO OoM\n",__func__,__LINE__);
+        LOG(LOG_ERR," Unable to allocate BO OoM\n");
         return NULL;
     }
 
@@ -1695,7 +1640,7 @@ int msmgbm_bo_get_name(struct gbm_bo* bo)
 
 
     if(NULL == msm_gbmbo){
-        fprintf(stderr,"%s(%d): INVALID BO pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR," INVALID BO pointer\n");
         return -1;
     }
 
@@ -1707,8 +1652,8 @@ int msmgbm_bo_get_name(struct gbm_bo* bo)
         ret = ioctl(msm_gbmbo->device->fd, DRM_IOCTL_PRIME_HANDLE_TO_FD, &drm_args);
         if(ret)
         {
-            fprintf(stderr,"%s(%d): DRM_IOCTL_PRIME_HANDLE_TO_FD failed!!!!! error = %d\n",
-                                                                    __func__,__LINE__,ret);
+            LOG(LOG_ERR," DRM_IOCTL_PRIME_HANDLE_TO_FD failed!!!!! error = %d\n",
+                                                                    ret);
             return -1;
         }
 #endif
@@ -1927,7 +1872,7 @@ int msmgbm_perform(int operation, ... )
                 struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
                 int paramType= va_arg(args,int);
                 void* param= va_arg(args,void*);
-                GBM_DBG_LOG(stderr,"%s(%d): Passed param address & value = 0x%x, 0x%x\n",__func__,__LINE__,
+                LOG(LOG_DBG," Passed param address & value = 0x%x, 0x%x\n",
                                                            (unsigned int *)param,*(unsigned int *)param);
                 res=msmgbm_get_metadata(gbo,paramType,param);
             }
@@ -1937,7 +1882,7 @@ int msmgbm_perform(int operation, ... )
                 struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
                 int paramType= va_arg(args,int);
                 void* param= va_arg(args,void*);
-                GBM_DBG_LOG(stderr,"%s(%d): Passed param address & value = 0x%x, 0x%x\n",__func__,__LINE__,
+                LOG(LOG_DBG," Passed param address & value = 0x%x, 0x%x\n",
                                                            (unsigned int *)param,*(unsigned int *)param);
 
                 res=msmgbm_set_metadata(gbo,paramType,param);
@@ -1988,7 +1933,7 @@ int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     {
         base = mmap(NULL, size, PROT_READ|PROT_WRITE, MAP_SHARED,gbo->ion_metadata_fd, 0);
         if (base == MAP_FAILED) {
-            fprintf(stderr,"%s(%d): Map failed \n %s\n",__func__,__LINE__,strerror(errno));
+            LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
             return GBM_ERROR_BAD_HANDLE;
         }
     }
@@ -2001,8 +1946,8 @@ int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
 
     data->operation |= paramType;
 
-    GBM_DBG_LOG(stderr,"%s(%d): operation Enabled %d\n",__func__,__LINE__,data->operation);
-    GBM_DBG_LOG(stderr,"%s(%d): Passed param address & value = 0x%x, 0x%x\n",__func__,__LINE__,
+    LOG(LOG_DBG," operation Enabled %d\n",data->operation);
+    LOG(LOG_DBG," Passed param address & value = 0x%x, 0x%x\n",
                                                (unsigned int *)param,*(unsigned int *)param);
 
 
@@ -2029,12 +1974,12 @@ int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
              data->igc = *((int *)param);
              break;
         default:
-            fprintf(stderr,"%s(%d): Operation currently not supported\n",__func__,__LINE__);
+            LOG(LOG_ERR," Operation currently not supported\n");
             res=GBM_ERROR_UNSUPPORTED;
             break;
     }
     if(munmap(base, size)){
-        fprintf(stderr,"%s:failed to unmap ptr %p\n%s\n", __func__,(void*)base,strerror(errno));
+        LOG(LOG_ERR,"%s:failed to unmap ptr %p\n%s\n",(void*)base,strerror(errno));
         res=GBM_ERROR_BAD_VALUE;
     }
     return res;
@@ -2064,7 +2009,7 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     {
         base = mmap(NULL, size, PROT_READ|PROT_WRITE, MAP_SHARED,gbo->ion_metadata_fd, 0);
         if (base == MAP_FAILED) {
-            fprintf(stderr,"%s(%d): Map failed \n %s\n",__func__,__LINE__,strerror(errno));
+            LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
             return GBM_ERROR_BAD_HANDLE;
         }
     }
@@ -2072,7 +2017,7 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     data = (struct meta_data_t *)base;
 
     if (!param) {
-        fprintf(stderr,"%s(%d): Null or Invalid Param Pointer\n",__func__,__LINE__);
+        LOG(LOG_ERR," Null or Invalid Param Pointer\n");
         return GBM_ERROR_BAD_HANDLE;
     }
 
@@ -2099,12 +2044,12 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
             *((int *)param) = data->igc;
             break;
         default:
-            fprintf(stderr,"%s(%d): Operation currently not supported\n",__func__,__LINE__);
+            LOG(LOG_ERR," Operation currently not supported\n");
             res=GBM_ERROR_UNSUPPORTED;
             break;
     }
     if(munmap(base, size)){
-        fprintf(stderr,"%s(%d): Map failed \n %s\n",__func__,__LINE__,strerror(errno));
+        LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
         res=GBM_ERROR_BAD_VALUE;
     }
 
@@ -2153,7 +2098,7 @@ int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
     {
         base = mmap(NULL, gbo->size, PROT_READ|PROT_WRITE, MAP_SHARED,gbo->ion_fd, 0);
         if (base == MAP_FAILED) {
-            fprintf(stderr,"%s(%d): Map failed \n %s\n",__func__,__LINE__,strerror(errno));
+            LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
             return GBM_ERROR_BAD_HANDLE;
         }
     }
@@ -2173,7 +2118,21 @@ int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
     return res;
 }
 
+//File read for debug level configuration
+int config_dbg_lvl(void)
+{
+    FILE *fp=NULL;
 
+    fp = fopen("/data/misc/display/gbm_dbg_cfg.txt", "r");
+    if(fp==NULL){
+        LOG(LOG_ERR," Opening of dbg config file failed\n %s\n",strerror(errno));
+        return GBM_ERROR_BAD_HANDLE;
+    }
+
+    fscanf(fp, "%d", &g_debug_level);
+    printf("\nGBM debug level set=%d\n",g_debug_level);
+    fclose(fp);
+}
 
 
 

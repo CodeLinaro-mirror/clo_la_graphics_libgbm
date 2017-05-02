@@ -21,6 +21,34 @@ extern "C" {
     #define  GBM_DBG_LOG(...) {}
 #endif
 
+#define LOG_FATAL    (1)
+#define LOG_ERR      (2)
+#define LOG_WARN     (3)
+#define LOG_INFO     (4)
+#define LOG_DBG      (5)
+
+extern int  debug_level;
+
+#define LOG(level, ...) do {  \
+                            if (level <= debug_level) { \
+                                if(level==LOG_FATAL) \
+                                  fprintf(stderr,"%s","GBM_FATAL::"); \
+                                if(level==LOG_ERR) \
+                                  fprintf(stderr,"%s", "GBM_ERR::"); \
+                                if(level==LOG_WARN) \
+                                  fprintf(stderr,"%s", "GBM_WARN::"); \
+                                if(level==LOG_INFO) \
+                                  fprintf(stderr,"%s", "GBM_INFO::"); \
+                                if(level==LOG_DBG) \
+                                  fprintf(stderr,"%s", "GBM_DBG::"); \
+                                fprintf(stderr,"%s(%d)::",__func__,__LINE__); \
+                                fprintf(stderr, __VA_ARGS__); \
+                                fprintf(stderr, "\n"); \
+                                fflush(stderr); \
+                            } \
+                        } while (0)
+
+
 
 
 /*Currently three buffer mechanism is used for GPU rendering and Hardware Composition sync*/

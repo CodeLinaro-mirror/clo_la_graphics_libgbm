@@ -9,6 +9,8 @@
 #include <dlfcn.h>
 #include "msmgbm_adreno_utils.h"
 #include "gbm_priv.h"
+#include "msmgbm.h"
+
 
 #define INT(exp) static_cast<int>(exp)
 #define UINT(exp) static_cast<unsigned int>(exp)
@@ -46,27 +48,26 @@ bool adreno_mem_info::init() {
 
     char *error=NULL;
     if ((error= dlerror()) != NULL)
-        fprintf(stderr, "%s\n", error);
-    fprintf(stderr,"%s(%d): Failed to load libadreno_utils.so\n",__func__,__LINE__);
+        LOG(LOG_ERR, "%s\n", error);
+    LOG(LOG_ERR," Failed to load libadreno_utils.so\n");
     return false;
   }
 
-  GBM_DBG_LOG(stderr,"%s(%d):adreno_mem_info Success\n",__func__,__LINE__);
+  LOG(LOG_DBG,"adreno_mem_info Success\n");
 
   return true;
 }
 
 adreno_mem_info::~adreno_mem_info() {
   if (libadreno_utils_) {
-    GBM_DBG_LOG(stderr,"%s(%d):Destroyer\n",__func__,__LINE__);
+    LOG(LOG_DBG,"Destroyer\n");
     ::dlclose(libadreno_utils_);
   }
 }
 
 bool adreno_mem_info::is_mcro_tiling_supported() {
   if (LINK_adreno_is_mcro_tile_supportd_gpu) {
-    GBM_DBG_LOG(stderr,"%s(%d): func access %p\n",__func__,__LINE__,
-                                LINK_adreno_is_mcro_tile_supportd_gpu);
+    LOG(LOG_DBG," func access %p\n",LINK_adreno_is_mcro_tile_supportd_gpu);
     return LINK_adreno_is_mcro_tile_supportd_gpu();
   }
 
@@ -109,22 +110,21 @@ void adreno_mem_info::get_aligned_wdth_hght_uncmprsd_rgb_fmt(int width,
 
   if (LINK_adreno_compute_aligned_width_and_height) {
 
-    GBM_DBG_LOG(stderr,"%s(%d):: Using LINK_adreno_compute_aligned_width_and_height func:= %p\n",
-                                __func__,__LINE__,LINK_adreno_compute_aligned_width_and_height);
+    LOG(LOG_DBG,"Using LINK_adreno_compute_aligned_width_and_height func:= %p\n",
+                                LINK_adreno_compute_aligned_width_and_height);
     LINK_adreno_compute_aligned_width_and_height(
         width, height, bpp, tile_enabled, raster_mode, padding_threshold,
         reinterpret_cast<int *>(aligned_w), reinterpret_cast<int *>(aligned_h));
   } else if (LINK_adreno_compute_padding) {
     int surface_tile_height = 1;  // Linear surface
-    GBM_DBG_LOG(stderr,"%s(%d)::Using LINK_adreno_compute_padding func:= %p\n",
-                                    __func__,__LINE__,LINK_adreno_compute_padding);
+    LOG(LOG_DBG,"Using LINK_adreno_compute_padding func:= %p\n",LINK_adreno_compute_padding);
     *aligned_w = UINT(LINK_adreno_compute_padding(width, bpp, surface_tile_height,
                                                    raster_mode,padding_threshold));
-    fprintf(stderr,"%s(%d):: Warning!! Old GFX API is used to calculate stride\n",
-                                                                __func__,__LINE__);
+    LOG(LOG_DBG,"Old GFX API is used to calculate stride\n");
+
   } else {
-    fprintf(stderr,"%s(%d)::Warning!! Symbols compute_surface_padding and "
-        "compute_aligned_width_and_height not found\n",__func__,__LINE__);
+    LOG(LOG_ERR,"Symbols compute_surface_padding and "
+        "compute_aligned_width_and_height not found\n");
   }
 }
 
@@ -141,8 +141,8 @@ void adreno_mem_info::get_aligned_wdth_hght_cmprsd_rgb_fmt(
         width, height, format, 0, raster_mode, padding_threshold,
         reinterpret_cast<int *>(aligned_w), reinterpret_cast<int *>(aligned_h), &bytesPerPixel);
   } else {
-    fprintf(stderr,"%s(%d): Warning!! compute_compressedfmt_aligned_width_and_height not found",
-                                                                            __func__,__LINE__);
+    LOG(LOG_ERR,"compute_compressedfmt_aligned_width_and_height not found");
+
   }
 }
 
@@ -181,7 +181,7 @@ ADRENOPIXELFORMAT adreno_mem_info::get_gpu_pxl_fmt(unsigned int gbm_format) {
     case GBM_FORMAT_NV12:
       return ADRENO_PIXELFORMAT_NV12_EXT;
     default:
-      fprintf(stderr,"%s(%d)::No map for format: 0x%x", __func__,__LINE__,gbm_format);
+      LOG(LOG_ERR,":No map for format: 0x%x",gbm_format);
       break;
   }
 
