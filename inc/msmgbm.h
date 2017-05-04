@@ -27,10 +27,10 @@ extern "C" {
 #define LOG_INFO     (4)
 #define LOG_DBG      (5)
 
-extern int  debug_level;
+extern int  g_debug_level;
 
 #define LOG(level, ...) do {  \
-                            if (level <= debug_level) { \
+                            if (level <= g_debug_level) { \
                                 if(level==LOG_FATAL) \
                                   fprintf(stderr,"%s","GBM_FATAL::"); \
                                 if(level==LOG_ERR) \
