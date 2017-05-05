@@ -121,7 +121,7 @@ uint32_t get_bpp_for_uncmprsd_rgb_fmt(int format) {
       bpp = 2;
       break;
     default:
-      fprintf(stderr,"%s(%d): New format request\n",__func__,__LINE__);
+      LOG(LOG_ERR," New format request\n");
       break;
   }
 
@@ -220,14 +220,14 @@ bool platform_wrap::init() {
   qdutils::querySDEInfo(qdutils::HAS_MACRO_TILE, &supports_macrotile);
   display_support_macrotile = !!supports_macrotile;
 #endif
-  GBM_DBG_LOG(stderr,"%s(%d): platform_wrap Success\n",__func__,__LINE__);
+  LOG(LOG_DBG,"platform_wrap Success\n");
 
   return true;
 }
 
 platform_wrap::~platform_wrap() {
   if (adreno_helper_) {
-    GBM_DBG_LOG(stderr,"%s(%d):Destroyer\n",__func__,__LINE__);
+    LOG(LOG_DBG,"Destroyer\n");
     delete adreno_helper_;
     adreno_helper_ = NULL;
   }
@@ -305,7 +305,7 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
             break;
         case GBM_FORMAT_YV12:
             if ((format == GBM_FORMAT_YV12) && ((width&1) || (height&1))) {
-                fprintf(stderr,"%s(%d): w or h is odd for the YV12 format\n",__func__,__LINE__);
+                LOG(LOG_ERR," w or h is odd for the YV12 format\n");
                 return 0;
             }
             size = alignedw*alignedh +
@@ -321,7 +321,7 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
         case GBM_FORMAT_YCbCr_422_I:
         case GBM_FORMAT_YCrCb_422_I:
             if(width & 1) {
-                fprintf(stderr,"%s(%d): width is odd for the YUV422_SP format\n",__func__,__LINE__);
+                LOG(LOG_ERR," width is odd for the YUV422_SP format\n");
                 return 0;
             }
             size = ALIGN(alignedw * alignedh * 2, 4096);
@@ -330,7 +330,7 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
         case GBM_FORMAT_NV12_ENCODEABLE:
         case GBM_FORMAT_NV12:
             size = VENUS_BUFFER_SIZE(COLOR_FMT_NV12, width, height);
-            fprintf(stderr,"%s(%d): VENUS_BUF_SIZE=%u\n",__func__,__LINE__,size);
+            fprintf(stderr," VENUS_BUF_SIZE=%u\n",__func__,__LINE__,size);
             break;
         case GBM_FORMAT_YCrCb_420_SP_VENUS:
             size = VENUS_BUFFER_SIZE(COLOR_FMT_NV21, width, height);
@@ -338,8 +338,8 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
         case GBM_FORMAT_BLOB:
         case GBM_FORMAT_RAW_OPAQUE:
             if(height != 1) {
-                fprintf(stderr,"%s(%d): Buffers with format HAL_PIXEL_FORMAT_BLOB \
-                                        must have height==1\n",__func__,__LINE__);
+                LOG(LOG_ERR," Buffers with format HAL_PIXEL_FORMAT_BLOB \
+                                        must have height==1\n");
                 return 0;
             }
             size = width;
@@ -378,8 +378,7 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
             size = alignedw * alignedh * ASTC_BLOCK_SIZE;
             break;
         default:
-            fprintf(stderr,"%s(%d): Unrecognized pixel format: 0x%x\n",
-                                            __func__,__LINE__,format);
+            LOG(LOG_ERR," Unrecognized pixel format: 0x%x\n",format);
             return 0;
     }
 
@@ -405,7 +404,7 @@ void platform_wrap::get_yuv_ubwc_wdth_hght(int width, int height, int format,
       *aligned_h = VENUS_Y_SCANLINES(COLOR_FMT_NV12_BPP10_UBWC, height);
       break;
     default:
-      fprintf(stderr,"%s(%d): Unsupported pixel format: 0x%x\n",__func__,__LINE__,format);
+      LOG(LOG_ERR," Unsupported pixel format: 0x%x\n",format);
       *aligned_w = 0;
       *aligned_h = 0;
       break;
@@ -426,20 +425,17 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
   bool ubwc_enabled = false;
   int tile = 0;
 
-  GBM_DBG_LOG(stderr,"%s(%d):width=%d, height=%d,format=%d, usage=%d\n",
-                        __func__,__LINE__,width,height,format,prod_usage);
+  LOG(LOG_DBG,"width=%d, height=%d,format=%d, usage=%d\n",width,height,
+                                                     format,prod_usage);
 
   // Currently surface padding is only computed for RGB* surfaces.
   ubwc_enabled = is_ubwc_enbld(format, prod_usage, cons_usage);
 
-  GBM_DBG_LOG(stderr,"%s(%d):ubwc_enabled=%d, tile=%d \n",
-                                    __func__,__LINE__,ubwc_enabled,tile);
+  LOG(LOG_DBG,"ubwc_enabled=%d, tile=%d \n",ubwc_enabled,tile);
 
   tile = ubwc_enabled || is_mcro_tile_enbld(format, prod_usage, cons_usage);
 
-  GBM_DBG_LOG(stderr,"%s(%d):ubwc_enabled=%d, tile=%d \n",
-                        __func__,__LINE__,ubwc_enabled,tile);
-
+  LOG(LOG_DBG,"ubwc_enabled=%d, tile=%d \n",ubwc_enabled,tile);
 
   if (is_valid_uncmprsd_rgb_fmt(format))
     adreno_helper_->get_aligned_wdth_hght_uncmprsd_rgb_fmt(width, height, format, tile, alignedw, alignedh);
@@ -480,7 +476,7 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
     case GBM_FORMAT_YCbCr_420_SP_VENUS:
     case GBM_FORMAT_NV12_ENCODEABLE:
     case GBM_FORMAT_NV12:
-      GBM_DBG_LOG(stderr,"%s(%d):@ YUV Format\n",__func__,__LINE__);
+      LOG(LOG_DBG,"@ YUV Format\n");
       *alignedw = INT(VENUS_Y_STRIDE(COLOR_FMT_NV12, width));
       *alignedh = INT(VENUS_Y_SCANLINES(COLOR_FMT_NV12, height));
       break;
@@ -499,7 +495,7 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
       break;
   }
 
-  GBM_DBG_LOG(stderr,"%s(%d):alignedw=%d, alignedh=%d \n",__func__,__LINE__,*alignedw,*alignedh);
+  LOG(LOG_DBG,"alignedw=%d, alignedh=%d \n",*alignedw,*alignedh);
 
 
 }
@@ -573,7 +569,7 @@ bool platform_wrap::is_mcro_tile_enbld(int format, int prod_usage,int cons_usage
     return tile_enabled;
   }
 
-  GBM_DBG_LOG(stderr,"%s(%d): is_mcro_tiling_supported() success\n",__func__,__LINE__);
+  LOG(LOG_DBG," is_mcro_tiling_supported() success\n");
 
   // check the format
   switch (format) {
@@ -614,7 +610,7 @@ void platform_wrap::get_rgb_ubwc_blk_size(uint32_t bpp, int *block_width, int *b
       *block_height = 4;
       break;
     default:
-      fprintf(stderr,"%s(%d): Unsupported bpp: %d\n",__func__,__LINE__,bpp);
+      LOG(LOG_ERR," Unsupported bpp: %d\n",bpp);
       break;
   }
 }
@@ -627,7 +623,7 @@ unsigned int platform_wrap::get_rgb_ubwc_mb_size(int width, int height, uint32_t
 
   get_rgb_ubwc_blk_size(bpp, &block_width, &block_height);
   if (!block_width || !block_height) {
-    fprintf(stderr,"%s(%d): Unsupported bpp: %d\n",__func__,__LINE__,bpp);
+    LOG(LOG_ERR," Unsupported bpp: %d\n",bpp);
     return size;
   }
 
@@ -668,7 +664,7 @@ unsigned int platform_wrap::get_ubwc_size(int width, int height, int format, uns
       size = VENUS_BUFFER_SIZE(COLOR_FMT_NV12_BPP10_UBWC, width, height);
       break;
     default:
-      fprintf(stderr,"%s(%d): Unsupported pixel format: 0x%x\n",__func__,__LINE__,format);
+      LOG(LOG_ERR," Unsupported pixel format: 0x%x\n",format);
       break;
   }
 
