@@ -1992,6 +1992,46 @@ int msmgbm_perform(int operation, ... )
                 res=msmgbm_get_metadata(gbo,GBM_METADATA_GET_SECURE_BUF_STAT,(void *)sec_buf_stat);
             }
             break;
+        case GBM_PERFORM_GET_METADATA_ION_FD:
+            {
+                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
+                int *metadata_fd= va_arg(args,int *);
+
+                if((gbo == NULL) || (metadata_fd == NULL))
+                    return GBM_ERROR_BAD_HANDLE;
+
+                if((gbo->ion_metadata_fd) < 0)
+                {
+                    //Let us try looking through the map table in case if we have
+                    //an update, since last import call?
+                    struct gbm_buf_info temp_buf_info;
+                    res=search_hashmap(gbo->ion_fd, &temp_buf_info);
+
+                    if((res==GBM_ERROR_NONE) && (temp_buf_info.metadata_fd > 0))
+                    {
+                        LOG(LOG_DBG,"MAP retrieved buf info\n");
+                        LOG(LOG_DBG,"temp_buf_info.metadata_fd=%d\n",
+                                          temp_buf_info.metadata_fd);
+                        LOG(LOG_DBG,"temp_buf_info.width=%d\n",
+                                              temp_buf_info.width);
+                        LOG(LOG_DBG,"temp_buf_info.height=%d\n",
+                                             temp_buf_info.height);
+                        LOG(LOG_DBG,"temp_buf_info.format=%d\n",
+                                              temp_buf_info.format);
+
+                        //save the same in the gbo handle as well
+                        gbo->ion_metadata_fd=temp_buf_info.metadata_fd;
+
+
+                    }
+
+                }
+
+                *metadata_fd=gbo->ion_metadata_fd;
+
+                return GBM_ERROR_NONE;
+            }
+            break;
          default:
             break;
     }
