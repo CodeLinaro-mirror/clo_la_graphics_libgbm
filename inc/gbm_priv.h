@@ -63,6 +63,9 @@ extern "C" {
 
 #define GBM_METADATA_GET_S3DFORMAT            0x00000040 /*Param type to query S3D format field*/
 
+#define GBM_METADATA_GET_SECURE_BUF_STAT      0x00000080 /*Param type to query secure buffer status*/
+
+
 /**
  *  These are the parameter types to be used by the clients to set metadata info from gbm backend
  *
@@ -156,8 +159,7 @@ extern "C" {
 
 #define GBM_PERFORM_GET_GPU_ADDR_FOR_BO             0x22 /* Query GPU Addr */
 
-
-
+#define GBM_PERFORM_GET_SECURE_BUFFER_STATUS        0x23 /* Query Buffer is secured */
 
 /**
  * Error representation for GBM  API's
@@ -430,7 +432,8 @@ struct meta_data_t {
    uint32_t s3d_format;         /* 3D video format supported */
    uint32_t linear_format;      /* Producer output buffer is linear for UBWC Interlaced video */
    uint32_t color_space;        /* color space specfics */
-   uint32_t map_secure_buffer;  /* Flag to represent SecureBuffer being used */
+   uint32_t map_secure_buffer;  /* Flag to represent SecureBuffer being used for GPU*/
+   int      is_buffer_secure;   /* Flag to query if buffer is secure*/
    int      igc;                /* IGC value*/
    float    refresh_rate;       /* video referesh rate*/
 };

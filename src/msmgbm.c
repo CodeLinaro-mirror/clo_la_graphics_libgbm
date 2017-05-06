@@ -10,6 +10,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdarg.h>
+#include <stdbool.h>
 #include <errno.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
@@ -396,13 +397,8 @@ msmgbm_bo_create(struct gbm_device *gbm,
     }else
         ionAllocData.heap_id_mask= ION_HEAP(ION_SYSTEM_HEAP_ID); /* System Heap */
 
-
-    //Check for Uncached buffer req
-    //ionAllocData.flags|= (usage & GBM_BO_USAGE_UNCACHED_QCOM)?0:ION_FLAG_CACHED;
-    ionAllocData.flags=0;
     ionAllocData.len = size;
     ionAllocData.align = 4096; /*Page size */
-
 
     //This ioctl should have failed for a wrong fd, but it does not returns 0
     if(!(ioctl(msm_dev->iondev_fd, ION_IOC_ALLOC, &ionAllocData))){
@@ -526,7 +522,6 @@ msmgbm_bo_create(struct gbm_device *gbm,
         return NULL;
     }
 
-
     //Use PRIME ioctl to convert to GEM handle
     memset(&drm_args, 0, sizeof(drm_args));
     //Use drm fd returned from previous drmOpen API
@@ -560,6 +555,25 @@ msmgbm_bo_create(struct gbm_device *gbm,
 
 #endif
 
+    //Update the secure buffer flag info
+    if(usage & GBM_BO_USAGE_PROTECTED_QTI)
+    {
+        void *base;
+        struct meta_data_t *data=NULL;
+
+        data =(struct meta_data_t *) mmap(NULL, mt_size, PROT_READ|PROT_WRITE, MAP_SHARED,mt_fd_data.fd, 0);
+        if (data == MAP_FAILED) {
+            LOG(LOG_ERR,"Map failed \n %s\n",strerror(errno));
+            return GBM_ERROR_BAD_HANDLE;
+        }
+
+        data->is_buffer_secure=true;
+
+        if(munmap(data, mt_size)){
+            LOG(LOG_ERR,"failed to unmap ptr %p\n%s\n",(void*)data,strerror(errno));
+            return GBM_ERROR_BAD_VALUE;
+        }
+    }
 
     /*
      * Initialize the gbm bo object with the handle's and fd's
@@ -1904,6 +1918,14 @@ int msmgbm_perform(int operation, ... )
                 res=msmgbm_yuv_plane_info(gbo,buf_lyt);
             }
             break;
+        case GBM_PERFORM_GET_SECURE_BUFFER_STATUS:
+            {
+                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
+                int *sec_buf_stat= va_arg(args,int *);
+
+                res=msmgbm_get_metadata(gbo,GBM_METADATA_GET_SECURE_BUF_STAT,(void *)sec_buf_stat);
+            }
+            break;
          default:
             break;
     }
@@ -1925,7 +1947,10 @@ int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
         return GBM_ERROR_BAD_HANDLE;
 
     if((gbo->ion_metadata_fd) <= 0)
+    {
+        LOG(LOG_ERR," Invalid metadata_fd=%d\n",gbo->ion_metadata_fd);
         return GBM_ERROR_BAD_HANDLE;
+    }
 
     size=ROUND_UP_PAGESIZE(sizeof(struct meta_data_t));
 
@@ -1933,7 +1958,8 @@ int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     {
         base = mmap(NULL, size, PROT_READ|PROT_WRITE, MAP_SHARED,gbo->ion_metadata_fd, 0);
         if (base == MAP_FAILED) {
-            LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
+            LOG(LOG_ERR," Map failed for metadata_fd=%d\n %s\n",
+                               gbo->ion_metadata_fd,strerror(errno));
             return GBM_ERROR_BAD_HANDLE;
         }
     }
@@ -1979,7 +2005,7 @@ int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
             break;
     }
     if(munmap(base, size)){
-        LOG(LOG_ERR,"%s:failed to unmap ptr %p\n%s\n",(void*)base,strerror(errno));
+        LOG(LOG_ERR,"failed to unmap ptr %p\n%s\n",(void*)base,strerror(errno));
         res=GBM_ERROR_BAD_VALUE;
     }
     return res;
@@ -1997,7 +2023,10 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
         return GBM_ERROR_BAD_HANDLE;
 
     if((gbo->ion_metadata_fd) <= 0)
+    {
+        LOG(LOG_ERR," Invalid metadata_fd=%d\n",gbo->ion_metadata_fd);
         return GBM_ERROR_BAD_HANDLE;
+    }
 
 
     //Calculate the size for mapping the structure
@@ -2009,7 +2038,8 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     {
         base = mmap(NULL, size, PROT_READ|PROT_WRITE, MAP_SHARED,gbo->ion_metadata_fd, 0);
         if (base == MAP_FAILED) {
-            LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
+            LOG(LOG_ERR," Map failed for gbo->ion_metadata_fd\n %d %s\n",
+                                       gbo->ion_metadata_fd,strerror(errno));
             return GBM_ERROR_BAD_HANDLE;
         }
     }
@@ -2033,6 +2063,9 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
             break;
         case GBM_METADATA_GET_MAP_SECURE_BUFFER:
             *((uint32_t *)param) = data->map_secure_buffer;
+            break;
+        case GBM_METADATA_GET_SECURE_BUF_STAT:
+            *((int *)param) = data->is_buffer_secure;
             break;
         case GBM_METADATA_GET_S3DFORMAT:
             *((uint32_t *)param) = data->s3d_format;
