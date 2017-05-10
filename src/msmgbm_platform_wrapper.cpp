@@ -43,8 +43,8 @@ bool platform_wrap_instnce(void) {
  *            : alignedh
  */
 
-void qry_aligned_wdth_hght(gbm_bufdesc *descriptor,unsigned int *alignedw,
-                                                            unsigned int *alignedh) {
+void qry_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int *alignedw,
+                                                             unsigned int *alignedh) {
     platform_wrap_->get_aligned_wdth_hght(descriptor, alignedw,alignedh);
 }
 
@@ -54,7 +54,7 @@ void qry_aligned_wdth_hght(gbm_bufdesc *descriptor,unsigned int *alignedw,
  * @return    : size
  *
  */
-unsigned int qry_size(gbm_bufdesc *desc, unsigned int alignedw,unsigned int alignedh) {
+unsigned int qry_size(gbm_bufdesc *desc, unsigned int alignedw, unsigned int alignedh){
     return platform_wrap_->get_size(desc->Format,desc->Height,desc->Width,0,alignedw,alignedh);
 }
 
@@ -71,34 +71,16 @@ void platform_wrap_deinstnce(void) {
     }
 }
 
-
 }
-
 
 bool cpu_can_accss(int prod_usage, int cons_usage) {
   return cpu_can_wr(prod_usage);
 }
-
-#if 0
-bool cpu_can_rd(int prod_usage, int cons_usage) {
-  if (prod_usage & GBM_BO_USE_READ) {
-    return true;
-  }
-
-  if (cons_usage & GBM_BO_USE_READ) {
-    return true;
-  }
-
-  return false;
-}
-#endif
-
 bool cpu_can_wr(int prod_usage) {
   if (prod_usage & GBM_BO_USE_WRITE) {
     // Application intends to use CPU for rendering
     return true;
   }
-
   return false;
 }
 
@@ -124,10 +106,8 @@ uint32_t get_bpp_for_uncmprsd_rgb_fmt(int format) {
       LOG(LOG_ERR," New format request\n");
       break;
   }
-
   return bpp;
 }
-
 
 /* Not currently supported formats
  case HAL_PIXEL_FORMAT_R_8:
@@ -203,8 +183,6 @@ bool is_valid_cmprsd_rgb_fmt(int format) {
   return false;
 }
 
-
-
 platform_wrap::platform_wrap() {
 }
 
@@ -233,7 +211,6 @@ platform_wrap::~platform_wrap() {
   }
 }
 
-
 int platform_wrap::is_valid_rgb_fmt(int format){
     int is_supported;
     switch(format)
@@ -252,11 +229,9 @@ int platform_wrap::is_valid_rgb_fmt(int format){
     return is_supported;
 }
 
-
-
 // helper function
 unsigned int platform_wrap::get_size(int format, int width, int height, int usage,
-                                  int alignedw,int alignedh) {
+                                        int alignedw, int alignedh) {
 
 
    int prod_usage=usage;
@@ -330,7 +305,7 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
         case GBM_FORMAT_NV12_ENCODEABLE:
         case GBM_FORMAT_NV12:
             size = VENUS_BUFFER_SIZE(COLOR_FMT_NV12, width, height);
-            fprintf(stderr," VENUS_BUF_SIZE=%u\n",__func__,__LINE__,size);
+            LOG(LOG_INFO," VENUS_BUF_SIZE=%u\n",__func__,__LINE__,size);
             break;
         case GBM_FORMAT_YCrCb_420_SP_VENUS:
             size = VENUS_BUFFER_SIZE(COLOR_FMT_NV21, width, height);
@@ -386,7 +361,6 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
     return size;
 }
 
-
 void platform_wrap::get_yuv_ubwc_wdth_hght(int width, int height, int format,
                                          unsigned int *aligned_w,unsigned int *aligned_h) {
 
@@ -412,10 +386,8 @@ void platform_wrap::get_yuv_ubwc_wdth_hght(int width, int height, int format,
 
 }
 
-
-
 void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int *alignedw,
-                                         unsigned int *alignedh) {
+                                                   unsigned int *alignedh) {
   unsigned int width = descriptor->Width;
   unsigned int height = descriptor->Height;
   unsigned int format = descriptor->Format;
@@ -451,7 +423,6 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
     *alignedw = ALIGN(width, alignment);
     *alignedh = height;
   }
-
 
   // Below should be only YUV family
   switch (format) {
@@ -497,9 +468,7 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
 
   LOG(LOG_DBG,"alignedw=%d, alignedh=%d \n",*alignedw,*alignedh);
 
-
 }
-
 
 // Explicitly defined UBWC formats
 bool platform_wrap::is_valid_ubwc_fmt(int format) {
@@ -526,7 +495,6 @@ bool platform_wrap::is_ubwc_support_enbld(int format) {
 
   return false;
 }
-
 
 bool platform_wrap::is_ubwc_enbld(int format, int prod_usage,
                               int cons_usage) {
@@ -558,10 +526,7 @@ bool platform_wrap::is_ubwc_enbld(int format, int prod_usage,
     return false;
 }
 
-
-
-
-bool platform_wrap::is_mcro_tile_enbld(int format, int prod_usage,int cons_usage) {
+bool platform_wrap::is_mcro_tile_enbld(int format, int prod_usage, int cons_usage) {
   bool tile_enabled = false;
 
   // Check whether GPU & MDSS supports MacroTiling feature
@@ -590,7 +555,6 @@ bool platform_wrap::is_mcro_tile_enbld(int format, int prod_usage,int cons_usage
   return tile_enabled;
 }
 
-
 void platform_wrap::get_rgb_ubwc_blk_size(uint32_t bpp, int *block_width, int *block_height) {
   *block_width = 0;
   *block_height = 0;
@@ -615,7 +579,6 @@ void platform_wrap::get_rgb_ubwc_blk_size(uint32_t bpp, int *block_width, int *b
   }
 }
 
-
 unsigned int platform_wrap::get_rgb_ubwc_mb_size(int width, int height, uint32_t bpp) {
   unsigned int size = 0;
   int meta_width, meta_height;
@@ -639,9 +602,8 @@ unsigned int platform_wrap::get_rgb_ubwc_mb_size(int width, int height, uint32_t
   return size;
 }
 
-
 unsigned int platform_wrap::get_ubwc_size(int width, int height, int format, unsigned int alignedw,
-                                    unsigned int alignedh) {
+                                                unsigned int alignedh) {
   unsigned int size = 0;
   uint32_t bpp = 0;
   switch (format) {
@@ -670,6 +632,5 @@ unsigned int platform_wrap::get_ubwc_size(int width, int height, int format, uns
 
   return size;
 }
-
 
 }  // namespace msm_gbm

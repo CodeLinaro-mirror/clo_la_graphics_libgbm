@@ -161,6 +161,9 @@ extern "C" {
 
 #define GBM_PERFORM_GET_SECURE_BUFFER_STATUS        0x23 /* Query Buffer is secured */
 
+#define GBM_PERFORM_GET_METADATA_ION_FD             0x24 /* Get Metadata ion fd from BO*/
+
+
 /**
  * Error representation for GBM  API's
  *
