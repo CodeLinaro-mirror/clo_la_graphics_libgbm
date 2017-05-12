@@ -115,19 +115,26 @@ extern "C" {
  * Supported Perform API Operation Opcodes
  *
  */
-#define GBM_PERFORM_GET_SURFACE_FORMAT              0x0 /*Query user provided format from the gbm surface*/
+#define GBM_PERFORM_GET_SURFACE_FORMAT              0x0 /*Query user provided format from the
+                                                          gbm surface*/
 
-#define GBM_PERFORM_GET_SURFACE_WIDTH               0x1 /*Query user provided width from the gbm surface */
+#define GBM_PERFORM_GET_SURFACE_WIDTH               0x1 /*Query user provided width from the
+                                                          gbm surface */
 
-#define GBM_PERFORM_GET_SURFACE_HEIGHT              0x2 /*Query user provided height from the gbm surface*/
+#define GBM_PERFORM_GET_SURFACE_HEIGHT              0x2 /*Query user provided height from the
+                                                          gbm surface*/
 
-#define GBM_PERFORM_SET_SURFACE_FRONT_BO            0x3 /*Update the current state to NEW_FRONT_BUFFER of the BO associated with the gbm surface*/
+#define GBM_PERFORM_SET_SURFACE_FRONT_BO            0x3 /*Update the current state to
+                                                          NEW_FRONT_BUFFER of the BO associated
+                                                          with the gbm surface*/
 
-#define GBM_PERFORM_GET_SURFACE_FREE_BO             0x4 /*Return the BO which is marked free associated with the gbm surface */
+#define GBM_PERFORM_GET_SURFACE_FREE_BO             0x4 /*Return the BO which is marked free
+                                                          associated with the gbm surface */
 
 #define GBM_PERFORM_VALIDATE_SURFACE                0x5 /*Validate the GBM Surface*/
 
-#define GBM_PERFORM_CPU_MAP_FOR_BO                  0x6 /*Return the mapped address to the BO buffer*/
+#define GBM_PERFORM_CPU_MAP_FOR_BO                  0x6 /*Return the mapped address to the
+                                                          BO buffer*/
 
 #define GBM_PERFORM_CPU_UNMAP_FOR_BO                0x7 /*Unmap the already mapped BO buffer*/
 
@@ -151,7 +158,8 @@ extern "C" {
 
 #define GBM_PERFORM_GET_YUV_PLANE_INFO              0x18 /*Query YUV plane info */
 
-#define GBM_PERFORM_GET_UBWC_STATUS                 0x19 /*Query if the BO Allocation was with UBWC enabled hardware*/
+#define GBM_PERFORM_GET_UBWC_STATUS                 0x19 /*Query if the BO Allocation was
+                                                           with UBWC enabled hardware*/
 
 #define GBM_PERFORM_GET_RGB_DATA_ADDRESS            0x20 /*Query for RGB data base address*/
 
@@ -163,6 +171,11 @@ extern "C" {
 
 #define GBM_PERFORM_GET_METADATA_ION_FD             0x24 /* Get Metadata ion fd from BO*/
 
+#define GBM_PERFORM_DUMP_HASH_MAP                   0x25 /* Dump the existing hash map
+                                                            table contents*/
+
+#define GBM_PERFORM_DUMP_BO_CONTENT                 0x26 /* Dump the BO buffer contents
+                                                            on to a file*/
 
 /**
  * Error representation for GBM  API's
