@@ -215,8 +215,9 @@ void msmgbm_mapper::map_dump(void) {
  */
 void msmgbm_mapper::add_map_entry(int fd) {
   auto it = gbm_buf_map_.find(fd);
-  if (it != gbm_buf_map_.end())
+  if (it != gbm_buf_map_.end()){
       it->second->IncRef();
+  }
 
 }
 
