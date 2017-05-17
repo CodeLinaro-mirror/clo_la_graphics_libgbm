@@ -34,6 +34,7 @@
 #define ION_DEVICE_NAME "/dev/ion"
 #define YUV_420_SP_BPP  1
 #define MAX_YUV_PLANES  3
+#define DUAL_PLANES     2
 #define CHROMA_STEP     2
 #define msmgbm_perform gbm_perform
 #define msmgbm_get_priv gbm_get_priv
@@ -41,7 +42,7 @@
 #define ROUND_UP_PAGESIZE(x) (x + (PAGE_SIZE-1)) & ~(PAGE_SIZE-1)
 
 //Global variables
-int g_debug_level=LOG_INFO;
+int g_debug_level = LOG_INFO;
 
 //Global Variables
 static pthread_mutex_t mutex_obj = PTHREAD_MUTEX_INITIALIZER;
@@ -192,7 +193,7 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
     if(NULL != msm_gbm_bo){
 
         LOG(LOG_DBG," \nmsm_gbm_bo->cpuaddr=0x%x\n msm_gbm_bo->mt_cpuaddr=0x%x\n",
-                                msm_gbm_bo->cpuaddr,msm_gbm_bo->mt_cpuaddr);
+                                msm_gbm_bo->cpuaddr, msm_gbm_bo->mt_cpuaddr);
         /*
          * Perform unmap of both the BO buffer and Metadata
          * We are only handling CPU mapping here
@@ -337,6 +338,45 @@ is_format_rgb(uint32_t format)
     return result;
 }
 
+static int init_metadata(uint32_t mt_size, int meta_fd)
+{
+    struct meta_data_t *data = NULL;
+
+    data = (struct meta_data_t *)mmap(NULL, mt_size, PROT_READ|PROT_WRITE, MAP_SHARED, meta_fd, 0);
+    if (data == MAP_FAILED) {
+        LOG(LOG_ERR,"Map failed \n %s\n",strerror(errno));
+        return GBM_ERROR_BAD_HANDLE;
+    }
+
+    memset(data, 0 , mt_size);
+
+    LOG(LOG_DBG,"data->igc=%d\n",data->igc);
+    LOG(LOG_DBG,"data->color_space=%d\n",data->color_space);
+    LOG(LOG_DBG,"data->interlaced=%d\n",data->interlaced);
+    LOG(LOG_DBG,"data->is_buffer_secure=%d\n",data->is_buffer_secure);
+    LOG(LOG_DBG,"data->linear_format=%d\n",data->linear_format);
+    LOG(LOG_DBG,"data->map_secure_buffer=%d\n",data->map_secure_buffer);
+    LOG(LOG_DBG,"data->operation\n=%d\n",data->operation);
+    LOG(LOG_DBG,"data->refresh_rate=%f\n",data->refresh_rate);
+    LOG(LOG_DBG,"data->s3d_format=%d\n",data->s3d_format);
+
+    if(munmap(data, mt_size)){
+        LOG(LOG_ERR,"failed to unmap ptr %p\n%s\n",(void*)data, strerror(errno));
+        return GBM_ERROR_BAD_VALUE;
+    }
+
+    return GBM_ERROR_NONE;
+}
+
+
+static inline uint32_t query_metadata_size(void)
+{
+    //currently metadata is just a structure
+    //But we will enhance in future as metadata info does
+    return (ROUND_UP_PAGESIZE(sizeof(struct meta_data_t)));
+}
+
+
 static struct gbm_bo *
 msmgbm_bo_create(struct gbm_device *gbm,
               uint32_t width, uint32_t height,
@@ -388,12 +428,12 @@ msmgbm_bo_create(struct gbm_device *gbm,
 
     /*Currently by default we query the aligned dimensions from
       adreno utils*/
-    qry_aligned_wdth_hght(&bufdesc, &aligned_width,&aligned_height);
+    qry_aligned_wdth_hght(&bufdesc, &aligned_width, &aligned_height);
 
-    size=qry_size(&bufdesc,aligned_width,aligned_height);
+    size = qry_size(&bufdesc, aligned_width, aligned_height);
 
     LOG(LOG_DBG,"\n size=%d\n width=%d\n height=%d\n aligned_width=%d\n"
-          " aligned_height=%d\n",size,width,height,aligned_width,aligned_height);
+          " aligned_height=%d\n",size, width, height, aligned_width, aligned_height);
 
     /* First we will get ion_fd and gem handle for the frame buffer
      * Size of the ION buffer is in accordance to returned from the adreno helpers
@@ -509,7 +549,7 @@ msmgbm_bo_create(struct gbm_device *gbm,
     ionAllocData.heap_id_mask= ION_HEAP(ION_SYSTEM_HEAP_ID); /* System Heap */
     ionAllocData.flags |= ION_FLAG_CACHED;
 
-    mt_size=ionAllocData.len;
+    mt_size = ionAllocData.len;
 
     if((ioctl(msm_dev->iondev_fd, ION_IOC_ALLOC, &ionAllocData)) == 0){
 
@@ -569,20 +609,25 @@ msmgbm_bo_create(struct gbm_device *gbm,
                                                             strerror(errno));
         return NULL;
     }
+     ret = init_metadata(mt_size, mt_fd_data.fd);
+     if(ret != GBM_ERROR_NONE)
+        return NULL;
 
     //Update the secure buffer flag info
     if(usage & GBM_BO_USAGE_PROTECTED_QTI)
     {
         void *base;
-        struct meta_data_t *data=NULL;
+        struct meta_data_t *data = NULL;
 
-        data =(struct meta_data_t *) mmap(NULL, mt_size, PROT_READ|PROT_WRITE, MAP_SHARED,mt_fd_data.fd, 0);
+        data = (struct meta_data_t *)mmap(NULL, mt_size, PROT_READ|PROT_WRITE, MAP_SHARED,
+                                                                         mt_fd_data.fd, 0);
         if (data == MAP_FAILED) {
             LOG(LOG_ERR,"Map failed \n %s\n",strerror(errno));
             return GBM_ERROR_BAD_HANDLE;
         }
 
-        data->is_buffer_secure=true;
+        data->is_buffer_secure = true;
+        LOG(LOG_DBG,"Updating the Secure Buffer status =:%d\n",data->is_buffer_secure);
 
         if(munmap(data, mt_size)){
             LOG(LOG_ERR,"failed to unmap ptr %p\n%s\n",(void*)data,strerror(errno));
@@ -592,11 +637,11 @@ msmgbm_bo_create(struct gbm_device *gbm,
 
     //Create a gbm_buf_info and to the map entry
     struct gbm_buf_info gbo_info;
-    gbo_info.fd=fd_data.fd;
-    gbo_info.metadata_fd=mt_fd_data.fd;
-    gbo_info.format=format;
-    gbo_info.height=height;
-    gbo_info.width=width;
+    gbo_info.fd = fd_data.fd;
+    gbo_info.metadata_fd = mt_fd_data.fd;
+    gbo_info.format = format;
+    gbo_info.height = height;
+    gbo_info.width  = width;
 
     LOG(LOG_DBG," MAP registered bo info gbo_info =:%p\n",&gbo_info);
 
@@ -623,9 +668,9 @@ msmgbm_bo_create(struct gbm_device *gbm,
     gbmbo->metadata_handle.u32 = mt_gem_handle;
     gbmbo->fbid = 0;                                     //$ drmModeAddFB2 ?
     gbmbo->format = format;
-    gbmbo->width = width;                               //BO width
-    gbmbo->height= height;                              //BO height
-    gbmbo->stride= aligned_width*Bpp;
+    gbmbo->width  = width;                               //BO width
+    gbmbo->height = height;                              //BO height
+    gbmbo->stride = aligned_width*Bpp;
     gbmbo->size = size;                                 // Calculated by qry_size
     gbmbo->usage_flags = usage;
     gbmbo->aligned_width = aligned_width;
@@ -635,14 +680,14 @@ msmgbm_bo_create(struct gbm_device *gbm,
     gbmbo->bo_get_device = msmgbm_bo_get_device;
     gbmbo->bo_write = msmgbm_bo_write;
     msm_gbmbo->device = msm_dev;
-    msm_gbmbo->cpuaddr=base;
-    msm_gbmbo->mt_cpuaddr=mt_base;
+    msm_gbmbo->cpuaddr = base;
+    msm_gbmbo->mt_cpuaddr = mt_base;
     msm_gbmbo->current_state =  GBM_BO_STATE_FREE;
     msm_gbmbo->size = size;
-    msm_gbmbo->mt_size=mt_size;
+    msm_gbmbo->mt_size = mt_size;
     msm_gbmbo->magic = QCMAGIC;
-    msm_gbmbo->ion_handle=handle_data.handle;
-    msm_gbmbo->ion_mt_handle=mt_handle_data.handle;
+    msm_gbmbo->ion_handle = handle_data.handle;
+    msm_gbmbo->ion_mt_handle = mt_handle_data.handle;
 
     bo_handles[0] = gbmbo->handle.u32;
     pitches[0] = gbmbo->stride;
@@ -662,7 +707,7 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     struct gbm_bufdesc bufdesc;
     int ret = 0;
     int Bpp=0;
-    unsigned int size=0;
+    unsigned int size = 0;
     unsigned int aligned_width;
     unsigned int aligned_height;
 
@@ -737,16 +782,16 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     memset(&mtdadta_gemimport_req, 0, sizeof(mtdadta_gemimport_req));
 
     //Initialize the helper structure
-    bufdesc.Width=buffer_info->width;
-    bufdesc.Height=buffer_info->height;
-    bufdesc.Format=buffer_info->format;
-    bufdesc.Usage=usage;
+    bufdesc.Width  = buffer_info->width;
+    bufdesc.Height = buffer_info->height;
+    bufdesc.Format = buffer_info->format;
+    bufdesc.Usage  = usage;
 
     /*Query the size*/
     /*Currently by default we query the aligned dimensions from
       adreno utils*/
-    qry_aligned_wdth_hght(&bufdesc, &aligned_width,&aligned_height);
-    size=qry_size(&bufdesc, aligned_width, aligned_height);
+    qry_aligned_wdth_hght(&bufdesc, &aligned_width, &aligned_height);
+    size = qry_size(&bufdesc, aligned_width, aligned_height);
 
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
@@ -796,7 +841,7 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
     struct gbm_bufdesc bufdesc;
     int ret = 0;
     int Bpp=0;
-    unsigned int size=0;
+    unsigned int size = 0;
     unsigned int aligned_width;
     unsigned int aligned_height;
 
@@ -893,16 +938,16 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
     }
 
     //Initialize the helper structure
-    bufdesc.Width=buffer_info->width;
-    bufdesc.Height=buffer_info->height;
-    bufdesc.Format=buffer_info->format;
-    bufdesc.Usage=usage;
+    bufdesc.Width  = buffer_info->width;
+    bufdesc.Height = buffer_info->height;
+    bufdesc.Format = buffer_info->format;
+    bufdesc.Usage  = usage;
 
     /*Query the size*/
     /*Currently by default we query the aligned dimensions from
       adreno utils*/
     qry_aligned_wdth_hght(&bufdesc, &aligned_width, &aligned_height);
-    size=qry_size(&bufdesc, aligned_width, aligned_height);
+    size = qry_size(&bufdesc, aligned_width, aligned_height);
 
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
@@ -960,7 +1005,7 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     struct gbm_bufdesc bufdesc;
     int ret = 0;
     int Bpp=0;
-    unsigned int size=0;
+    unsigned int size = 0;
     unsigned int aligned_width;
     unsigned int aligned_height;
 
@@ -995,7 +1040,7 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
 
     //Search Map for a valid entry
     struct gbm_buf_info temp_buf_info;
-    ret=search_hashmap(buffer_info->fd, &temp_buf_info);
+    ret = search_hashmap(buffer_info->fd, &temp_buf_info);
 
     //If we have a valid entry within the map table then Increment ref count
     if(ret==GBM_ERROR_NONE)
@@ -1054,16 +1099,16 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     }
 
     //Initialize the helper structure
-    bufdesc.Width=buffer_info->width;
-    bufdesc.Height=buffer_info->height;
-    bufdesc.Format=buffer_info->format;
-    bufdesc.Usage=usage;
+    bufdesc.Width  = buffer_info->width;
+    bufdesc.Height = buffer_info->height;
+    bufdesc.Format = buffer_info->format;
+    bufdesc.Usage  = usage;
 
     /*Query the size*/
     /*Currently by default we query the aligned dimensions from
       adreno utils*/
     qry_aligned_wdth_hght(&bufdesc, &aligned_width, &aligned_height);
-    size=qry_size(&bufdesc, aligned_width, aligned_height);
+    size = qry_size(&bufdesc, aligned_width, aligned_height);
 
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
@@ -1695,7 +1740,7 @@ struct gbm_bo*  msmgbm_bo_import_from_name(struct gbm_device *dev, unsigned int 
     struct gbm_bo *gbmbo = NULL;
     struct msmgbm_bo *msm_gbmbo = NULL;
     int fd = (int)name;
-    int ret=0;
+    int ret = 0;
 
 
     if(NULL == msm_dev){
@@ -1777,246 +1822,248 @@ int msmgbm_perform(int operation, ... )
     switch (operation){
         case GBM_PERFORM_GET_SURFACE_WIDTH:
             {
-                struct gbm_surface *gbm_surf= va_arg(args,struct gbm_surface *);
+                struct gbm_surface *gbm_surf = va_arg(args, struct gbm_surface *);
                 uint32_t *width  = va_arg(args, uint32_t *);
 
                 struct msmgbm_surface* msmgbm_surf = to_msmgbm_surface(gbm_surf);
 
                 if(msmgbm_surf != NULL && msmgbm_surf->magic == QCMAGIC){
-                    *width=gbm_surf->width;
-                     res=GBM_ERROR_NONE;
+                    *width = gbm_surf->width;
+                     res = GBM_ERROR_NONE;
                 }
                 else
-                    res=GBM_ERROR_BAD_HANDLE;
+                    res = GBM_ERROR_BAD_HANDLE;
             }
             break;
 
         case GBM_PERFORM_GET_SURFACE_HEIGHT:
             {
-                struct gbm_surface *gbm_surf= va_arg(args,struct gbm_surface *);
+                struct gbm_surface *gbm_surf = va_arg(args, struct gbm_surface *);
                 uint32_t *height  = va_arg(args, uint32_t *);
 
                 struct msmgbm_surface* msmgbm_surf = to_msmgbm_surface(gbm_surf);
 
                 if(msmgbm_surf != NULL && msmgbm_surf->magic == QCMAGIC){
-                    *height=gbm_surf->height;
-                     res=GBM_ERROR_NONE;
+                    *height = gbm_surf->height;
+                     res = GBM_ERROR_NONE;
                 }
                 else
-                    res=GBM_ERROR_BAD_HANDLE;
+                    res = GBM_ERROR_BAD_HANDLE;
             }
             break;
 
         case GBM_PERFORM_GET_SURFACE_FORMAT:
             {
-                struct gbm_surface *gbm_surf= va_arg(args,struct gbm_surface *);
+                struct gbm_surface *gbm_surf = va_arg(args, struct gbm_surface *);
                 uint32_t *format  = va_arg(args, uint32_t *);
 
                 struct msmgbm_surface* msmgbm_surf = to_msmgbm_surface(gbm_surf);
 
                 if(msmgbm_surf != NULL && msmgbm_surf->magic == QCMAGIC){
-                    *format=gbm_surf->format;
-                     res=GBM_ERROR_NONE;
+                    *format = gbm_surf->format;
+                     res = GBM_ERROR_NONE;
                 }
                 else
-                    res=GBM_ERROR_BAD_HANDLE;
+                    res = GBM_ERROR_BAD_HANDLE;
             }
             break;
 
         case GBM_PERFORM_SET_SURFACE_FRONT_BO:
             {
-                struct gbm_surface *gbm_surf= va_arg(args,struct gbm_surface *);
-                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
+                struct gbm_surface *gbm_surf = va_arg(args, struct gbm_surface *);
+                struct gbm_bo *gbo = va_arg(args,struct gbm_bo *);
 
-                res=msmgbm_surface_set_front_bo(gbm_surf, gbo);
+                res = msmgbm_surface_set_front_bo(gbm_surf, gbo);
             }
             break;
 
         case GBM_PERFORM_GET_SURFACE_FREE_BO:
             {
-                struct gbm_surface *gbm_surf= va_arg(args,struct gbm_surface *);
-                struct gbm_bo **gbo= va_arg(args,struct gbm_bo **);
+                struct gbm_surface *gbm_surf = va_arg(args, struct gbm_surface *);
+                struct gbm_bo **gbo = va_arg(args,struct gbm_bo **);
 
-                *gbo=msmgbm_surface_get_free_bo(gbm_surf);
+                *gbo = msmgbm_surface_get_free_bo(gbm_surf);
                 if(*gbo)
-                    res=GBM_ERROR_NONE;
+                    res = GBM_ERROR_NONE;
                 else
-                    res=GBM_ERROR_BAD_VALUE;
+                    res = GBM_ERROR_BAD_VALUE;
             }
             break;
         case GBM_PERFORM_VALIDATE_SURFACE:
             {
-                struct gbm_surface *gbm_surf= va_arg(args,struct gbm_surface *);
-                res=msmgbm_validate_surface(gbm_surf);
+                struct gbm_surface *gbm_surf = va_arg(args, struct gbm_surface *);
+                res = msmgbm_validate_surface(gbm_surf);
             }
             break;
         case GBM_PERFORM_CPU_MAP_FOR_BO:
             {
-                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
-                void **map_addr_handle= va_arg(args,void **);
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                void **map_addr_handle = va_arg(args,void **);
 
                 *map_addr_handle=msmgbm_bo_cpu_map(gbo);
                 if(*map_addr_handle)
-                    res=GBM_ERROR_NONE;
+                    res = GBM_ERROR_NONE;
                 else
-                    res=GBM_ERROR_BAD_VALUE;
+                    res = GBM_ERROR_BAD_VALUE;
             }
             break;
         case GBM_PERFORM_CPU_UNMAP_FOR_BO:
             {
-                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
 
-                res=msmgbm_bo_cpu_unmap(gbo);
+                res = msmgbm_bo_cpu_unmap(gbo);
             }
             break;
         case GBM_PERFORM_GET_GPU_ADDR_FOR_BO:
             {
-                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
-                uint64_t *gpu_addr= va_arg(args,uint64_t *);
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                uint64_t *gpu_addr = va_arg(args,uint64_t *);
                 struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
 
                 if(msm_gbm_bo!=NULL) {
-                    *gpu_addr=msm_gbm_bo->gpuaddr;
-                    res=GBM_ERROR_NONE;
+                    *gpu_addr = msm_gbm_bo->gpuaddr;
+                    res = GBM_ERROR_NONE;
                 }
                 else
-                    res=GBM_ERROR_BAD_VALUE;
+                    res = GBM_ERROR_BAD_VALUE;
             }
             break;
         case GBM_PERFORM_SET_GPU_ADDR_FOR_BO:
             {
-                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
-                uint64_t gpu_addr= va_arg(args,uint64_t);
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                uint64_t gpu_addr = va_arg(args,uint64_t);
                 struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
 
                 if(msm_gbm_bo!=NULL) {
-                    msm_gbm_bo->gpuaddr=gpu_addr;
-                    res=GBM_ERROR_NONE;
+                    msm_gbm_bo->gpuaddr = gpu_addr;
+                    res = GBM_ERROR_NONE;
                 }
                 else
-                    res=GBM_ERROR_BAD_VALUE;
+                    res = GBM_ERROR_BAD_VALUE;
             }
             break;
         case GBM_PERFORM_GET_BO_SIZE:
             {
-                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
-                size_t* size= va_arg(args,size_t*);
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                size_t* size = va_arg(args,size_t*);
 
-                *size=msmgbm_bo_get_size(gbo);
+                *size = msmgbm_bo_get_size(gbo);
                 if(*size)
-                    res=GBM_ERROR_NONE;
+                    res = GBM_ERROR_NONE;
                 else
-                    res=GBM_ERROR_BAD_HANDLE;
+                    res = GBM_ERROR_BAD_HANDLE;
             }
             break;
         case GBM_PERFORM_GET_BO_NAME:
             {
-                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
-                int* name= va_arg(args,int*);
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                int* name = va_arg(args,int*);
 
-                *name=msmgbm_bo_get_name(gbo);
+                *name = msmgbm_bo_get_name(gbo);
                 if(*name > 0)
-                    res=GBM_ERROR_NONE;
+                    res = GBM_ERROR_NONE;
                 else
-                    res=GBM_ERROR_BAD_HANDLE;
+                    res = GBM_ERROR_BAD_HANDLE;
             }
             break;
         case GBM_PERFORM_IMPORT_BO_FROM_NAME:
             {
-                struct gbm_device *gbm_dev= va_arg(args,struct gbm_device *);
-                struct gbm_bo **gbo= va_arg(args,struct gbm_bo **);
-                int name= va_arg(args,int);
+                struct gbm_device *gbm_dev = va_arg(args, struct gbm_device *);
+                struct gbm_bo **gbo = va_arg(args,struct gbm_bo **);
+                int name = va_arg(args,int);
 
-                *gbo=NULL;
-                *gbo=msmgbm_bo_import_from_name(gbm_dev,name);
+                *gbo = NULL;
+                *gbo = msmgbm_bo_import_from_name(gbm_dev,name);
                 if(*gbo)
-                    res=GBM_ERROR_NONE;
+                    res = GBM_ERROR_NONE;
                 else
-                    res=GBM_ERROR_BAD_HANDLE;
+                    res = GBM_ERROR_BAD_HANDLE;
             }
             break;
         case GBM_PERFORM_GET_DRM_DEVICE_MAGIC:
             {
-                struct gbm_device *gbm_dev= va_arg(args,struct gbm_device *);
-                drm_magic_t *magic_id= va_arg(args,drm_magic_t*);
+                struct gbm_device *gbm_dev = va_arg(args, struct gbm_device *);
+                drm_magic_t *magic_id = va_arg(args,drm_magic_t*);
 
-                *magic_id=msmgbm_device_get_magic(gbm_dev);
+                *magic_id = msmgbm_device_get_magic(gbm_dev);
                 if(*magic_id)
-                    res=GBM_ERROR_NONE;
+                    res = GBM_ERROR_NONE;
                 else
-                    res=GBM_ERROR_BAD_HANDLE;
+                    res = GBM_ERROR_BAD_HANDLE;
             }
             break;
         case GBM_PERFORM_AUTH_DRM_DEVICE_MAGIC:
             {
-                struct gbm_device *gbm_dev= va_arg(args,struct gbm_device *);
-                drm_magic_t magic_id= va_arg(args,drm_magic_t);
+                struct gbm_device *gbm_dev = va_arg(args, struct gbm_device *);
+                drm_magic_t magic_id = va_arg(args,drm_magic_t);
 
-                res=msmgbm_device_authenticate_magic(gbm_dev,magic_id);
+                res = msmgbm_device_authenticate_magic(gbm_dev,magic_id);
             }
             break;
         case GBM_PERFORM_GET_DRM_DEVICE_NAME:
             {
-                char *drm_dev_name= va_arg(args,char *);
+                char *drm_dev_name = va_arg(args,char *);
                 strcpy(drm_dev_name, DRM_DEVICE_NAME);
-                res=GBM_ERROR_NONE;
+                res = GBM_ERROR_NONE;
             }
             break;
         case GBM_PERFORM_VALIDATE_DEVICE:
             {
-                struct gbm_device *gbm_dev= va_arg(args,struct gbm_device *);
-                res=msmgbm_validate_device(gbm_dev);
+                struct gbm_device *gbm_dev = va_arg(args, struct gbm_device *);
+                res = msmgbm_validate_device(gbm_dev);
             }
             break;
         case GBM_PERFORM_GET_METADATA:
             {
-                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
-                int paramType= va_arg(args,int);
-                void* param= va_arg(args,void*);
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                int paramType = va_arg(args,int);
+                void* param = va_arg(args,void*);
                 LOG(LOG_DBG," Passed param address & value = 0x%x, 0x%x\n",
                              (unsigned int *)param,*(unsigned int *)param);
-                res=msmgbm_get_metadata(gbo,paramType,param);
+                res = msmgbm_get_metadata(gbo,paramType,param);
             }
             break;
         case GBM_PERFORM_SET_METADATA:
             {
-                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
-                int paramType= va_arg(args,int);
-                void* param= va_arg(args,void*);
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                int paramType = va_arg(args,int);
+                void* param = va_arg(args,void*);
                 LOG(LOG_DBG," Passed param address & value = 0x%x, 0x%x\n",
                              (unsigned int *)param,*(unsigned int *)param);
 
-                res=msmgbm_set_metadata(gbo,paramType,param);
+                res = msmgbm_set_metadata(gbo,paramType,param);
             }
             break;
         case GBM_PERFORM_GET_UBWC_STATUS:
             {
-                struct gbm_device *gbm_dev= va_arg(args,struct gbm_device *);
-                unsigned int magic_id= va_arg(args,unsigned int);
+                struct gbm_device *gbm_dev = va_arg(args, struct gbm_device *);
+                unsigned int magic_id = va_arg(args,unsigned int);
 
-                res=msmgbm_validate_device(gbm_dev);
+                res = msmgbm_validate_device(gbm_dev);
             }
             break;
         case GBM_PERFORM_GET_YUV_PLANE_INFO:
             {
-                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
-                generic_buf_layout_t *buf_lyt= va_arg(args,generic_buf_layout_t *);
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                generic_buf_layout_t *buf_lyt = va_arg(args, generic_buf_layout_t *);
 
-                res=msmgbm_yuv_plane_info(gbo,buf_lyt);
+                res = msmgbm_yuv_plane_info(gbo,buf_lyt);
             }
             break;
         case GBM_PERFORM_GET_SECURE_BUFFER_STATUS:
             {
-                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
-                int *sec_buf_stat= va_arg(args,int *);
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                bool *sec_buf_stat = va_arg(args,int *);
 
-                res=msmgbm_get_metadata(gbo,GBM_METADATA_GET_SECURE_BUF_STAT,(void *)sec_buf_stat);
+                *sec_buf_stat = 0;
+                res = msmgbm_get_metadata(gbo, GBM_METADATA_GET_SECURE_BUF_STAT,
+                                                             (void *)sec_buf_stat);
             }
             break;
         case GBM_PERFORM_GET_METADATA_ION_FD:
             {
-                struct gbm_bo *gbo= va_arg(args,struct gbm_bo *);
-                int *metadata_fd= va_arg(args,int *);
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                int *metadata_fd = va_arg(args,int *);
 
                 if((gbo == NULL) || (metadata_fd == NULL))
                     return GBM_ERROR_BAD_HANDLE;
@@ -2026,7 +2073,7 @@ int msmgbm_perform(int operation, ... )
                     //Let us try looking through the map table in case if we have
                     //an update, since last import call?
                     struct gbm_buf_info temp_buf_info;
-                    res=search_hashmap(gbo->ion_fd, &temp_buf_info);
+                    res = search_hashmap(gbo->ion_fd, &temp_buf_info);
 
                     if((res == GBM_ERROR_NONE) && (temp_buf_info.metadata_fd > 0))
                     {
@@ -2041,7 +2088,7 @@ int msmgbm_perform(int operation, ... )
                                               temp_buf_info.format);
 
                         //save the same in the gbo handle as well
-                        gbo->ion_metadata_fd=temp_buf_info.metadata_fd;
+                        gbo->ion_metadata_fd = temp_buf_info.metadata_fd;
 
 
                     }
@@ -2102,10 +2149,11 @@ int msmgbm_perform(int operation, ... )
 
 int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
-    struct meta_data_t *data=NULL;
-    size_t size=0;
-    void *base;
-    int res=GBM_ERROR_NONE;
+    struct meta_data_t *data = NULL;
+    size_t size = 0;
+    void *base = NULL;
+    int res = GBM_ERROR_NONE;
+    int map_flg = 0;
 
     if(!msm_gbm_bo)
         return GBM_ERROR_BAD_HANDLE;
@@ -2116,16 +2164,19 @@ int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
         return GBM_ERROR_BAD_HANDLE;
     }
 
-    size=ROUND_UP_PAGESIZE(sizeof(struct meta_data_t));
+    size = query_metadata_size();
+
+    base = msm_gbm_bo->mt_cpuaddr;
 
     if(!base)
     {
-        base = mmap(NULL, size, PROT_READ|PROT_WRITE, MAP_SHARED,gbo->ion_metadata_fd, 0);
+        base = mmap(NULL, size, PROT_READ|PROT_WRITE, MAP_SHARED, gbo->ion_metadata_fd, 0);
         if (base == MAP_FAILED) {
             LOG(LOG_ERR," Map failed for metadata_fd=%d\n %s\n",
                                gbo->ion_metadata_fd,strerror(errno));
             return GBM_ERROR_BAD_HANDLE;
         }
+        map_flg = 1;
     }
 
     data = (struct meta_data_t *)base;
@@ -2164,22 +2215,27 @@ int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
              break;
         default:
             LOG(LOG_ERR," Operation currently not supported\n");
-            res=GBM_ERROR_UNSUPPORTED;
+            res = GBM_ERROR_UNSUPPORTED;
             break;
     }
-    if(munmap(base, size)){
-        LOG(LOG_ERR,"failed to unmap ptr %p\n%s\n",(void*)base,strerror(errno));
-        res=GBM_ERROR_BAD_VALUE;
+
+    if(map_flg)
+    {
+        if(munmap(base, size)){
+            LOG(LOG_ERR,"failed to unmap ptr %p\n%s\n",(void*)base,strerror(errno));
+            res = GBM_ERROR_BAD_VALUE;
+        }
     }
     return res;
 }
 
 int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
-    struct meta_data_t *data=NULL;
-    size_t size=0;
+    struct meta_data_t *data = NULL;
+    size_t size = 0;
     void *base;
-    int res=GBM_ERROR_NONE;
+    int res = GBM_ERROR_NONE;
+    int map_flg = 0;
 
     if(!msm_gbm_bo)
         return GBM_ERROR_BAD_HANDLE;
@@ -2189,7 +2245,7 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
         //Let us try looking through the map table in case if we have
         //an update, since last import call?
         struct gbm_buf_info temp_buf_info;
-        res=search_hashmap(gbo->ion_fd, &temp_buf_info);
+        res = search_hashmap(gbo->ion_fd, &temp_buf_info);
 
         if((res==GBM_ERROR_NONE) && (temp_buf_info.metadata_fd > 0))
         {
@@ -2204,26 +2260,32 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
                                   temp_buf_info.format);
 
             //save the same in the gbo handle as well
-            gbo->ion_metadata_fd=temp_buf_info.metadata_fd;
+            gbo->ion_metadata_fd = temp_buf_info.metadata_fd;
         }
         else
-            return GBM_ERROR_BAD_HANDLE;
+        {
+            LOG(LOG_INFO,"metadata_fd=%d and hence valid meta info cannot be retrieved\n",
+                                                                      gbo->ion_metadata_fd);
+            LOG(LOG_INFO,"We will make a graceful exit\n");
+            return GBM_ERROR_NONE;
+        }
 
     }
 
     //Calculate the size for mapping the structure
-    size=ROUND_UP_PAGESIZE(sizeof(struct meta_data_t));
+    size = query_metadata_size();
 
     base=msm_gbm_bo->mt_cpuaddr;
 
     if(!base)
     {
-        base = mmap(NULL, size, PROT_READ|PROT_WRITE, MAP_SHARED,gbo->ion_metadata_fd, 0);
+        base = mmap(NULL, size, PROT_READ|PROT_WRITE, MAP_SHARED, gbo->ion_metadata_fd, 0);
         if (base == MAP_FAILED) {
             LOG(LOG_ERR," Map failed for gbo->ion_metadata_fd\n %d %s\n",
                                        gbo->ion_metadata_fd,strerror(errno));
             return GBM_ERROR_BAD_HANDLE;
         }
+        map_flg = 1; //set it to address unmapping
     }
 
     data = (struct meta_data_t *)base;
@@ -2232,6 +2294,9 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
         LOG(LOG_ERR," Null or Invalid Param Pointer\n");
         return GBM_ERROR_BAD_HANDLE;
     }
+
+    LOG(LOG_DBG,"gbo->ion_fd=%d\n",gbo->ion_fd);
+    LOG(LOG_DBG,"gbo->ion_metadata_fd=%d\n",gbo->ion_metadata_fd);
 
     switch (paramType) {
         case GBM_METADATA_GET_INTERLACED:
@@ -2260,14 +2325,17 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
             break;
         default:
             LOG(LOG_ERR," Operation currently not supported\n");
-            res=GBM_ERROR_UNSUPPORTED;
+            res = GBM_ERROR_UNSUPPORTED;
             break;
     }
-    if(munmap(base, size)){
-        LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
-        res=GBM_ERROR_BAD_VALUE;
-    }
 
+    if(map_flg)
+    {
+        if(munmap(base, size)){
+            LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
+            res = GBM_ERROR_BAD_VALUE;
+        }
+    }
     return res;
 }
 
@@ -2279,42 +2347,61 @@ void get_yuv_sp_plane_info(uint32_t base, int width, int height, int bpp,
     ystride=width * bpp;
     cstride=width * bpp;
 
-    buf_lyt->pixel_format;
-    buf_lyt->num_planes=MAX_YUV_PLANES;
+    buf_lyt->num_planes = DUAL_PLANES;
 
-    buf_lyt->planes[0].top_left=(void*)base; //base address
-    buf_lyt->planes[1].top_left=(void*)(base + ystride * height);
-    buf_lyt->planes[2].top_left=(void*)(base + ystride * height + YUV_420_SP_BPP);
-    buf_lyt->planes[0].v_increment=ystride; //stride     in bytes
-    buf_lyt->planes[1].v_increment=cstride;
-    buf_lyt->planes[2].v_increment=cstride;
-    buf_lyt->planes[0].h_increment=CHROMA_STEP*bpp; //chroma step
-    buf_lyt->planes[1].h_increment=CHROMA_STEP*bpp;
-    buf_lyt->planes[2].h_increment=CHROMA_STEP*bpp;
+    buf_lyt->planes[0].top_left = (uint32_t *)base; //base address
+    buf_lyt->planes[1].top_left = (uint32_t *)base ? (base + ystride * height): NULL;
+    buf_lyt->planes[2].top_left = (uint32_t *)base ? (base + ystride * height + YUV_420_SP_BPP): NULL;
+    buf_lyt->planes[0].v_increment = ystride; //stride     in bytes
+    buf_lyt->planes[1].v_increment = cstride;
+    buf_lyt->planes[2].v_increment = cstride;
+    buf_lyt->planes[0].h_increment = CHROMA_STEP*bpp; //chroma step
+    buf_lyt->planes[1].h_increment = CHROMA_STEP*bpp;
+    buf_lyt->planes[2].h_increment = CHROMA_STEP*bpp;
 
 }
 
 int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
-    void *base;
-    int res=GBM_ERROR_NONE;
+    void *base = NULL;
+    int res = GBM_ERROR_NONE;
     unsigned int ystride, cstride;
+    bool sec_buf_stat = 0;
+    int map_flg = 0;
 
 
     if(!msm_gbm_bo || !buf_lyt)
         return GBM_ERROR_BAD_HANDLE;
 
-    //If already mapped to the current process, then will use the same
-    base=msm_gbm_bo->cpuaddr;
-
-    if(!base)
+    res = msmgbm_get_metadata(gbo, GBM_METADATA_GET_SECURE_BUF_STAT, (void *)&sec_buf_stat);
+    if(res != GBM_ERROR_NONE)
     {
-        base = mmap(NULL, gbo->size, PROT_READ|PROT_WRITE, MAP_SHARED,gbo->ion_fd, 0);
-        if (base == MAP_FAILED) {
-            LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
-            return GBM_ERROR_BAD_HANDLE;
+        LOG(LOG_ERR,"Could not retreive the security status of the BO\n");
+        return res;
+    }
+
+    // TODO(user):The mapped cpuaddress for both the BO and Metadata
+    // should be pushed onto the hash map table, so that the same could be
+    // retrieved when required. This would help in reducing the
+    // the map system calls on a per process.
+
+    //Map only if it is a non-secure buffer
+    if(sec_buf_stat != true)
+    {
+        //If already mapped to the current process, then will use the same
+        base = msm_gbm_bo->cpuaddr;
+        if(!base)
+        {
+            base = mmap(NULL, gbo->size, PROT_READ|PROT_WRITE, MAP_SHARED, gbo->ion_fd, 0);
+            if (base == MAP_FAILED) {
+                LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
+                return GBM_ERROR_BAD_HANDLE;
+            }
         }
     }
+    else
+        LOG(LOG_INFO,"It is a secure BO and hence mapping"
+                      " is not possible, base pointer set to NULL\n");
 
      switch(gbo->format){
        //Semiplanar
@@ -2324,7 +2411,7 @@ int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
         case GBM_FORMAT_YCbCr_420_SP_VENUS:
         case GBM_FORMAT_NV12:
         case GBM_FORMAT_NV12_ENCODEABLE: //Same as YCbCr_420_SP_VENUS
-             get_yuv_sp_plane_info(base, gbo->width, gbo->height,YUV_420_SP_BPP,buf_lyt);
+             get_yuv_sp_plane_info(base, gbo->width, gbo->height, YUV_420_SP_BPP, buf_lyt);
              break;
      }
 
@@ -2337,7 +2424,7 @@ int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
     void *base = NULL;
     int res = GBM_ERROR_NONE;
     int Bpp;
-    int sec_buf_stat = 0;
+    bool sec_buf_stat = 0;
     unsigned int ystride, cstride;
 
 
@@ -2382,10 +2469,12 @@ int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
         LOG(LOG_INFO,"It is a secure BO and hence mapping"
                       " is not possible, base pointer set to NULL\n");
 
+
+    buf_lyt->pixel_format = gbo->format;
+
     if(is_format_rgb(gbo->format))
     {
         buf_lyt->num_planes = 1;
-        buf_lyt->pixel_format = gbo->format;
         buf_lyt->planes[0].aligned_width = gbo->aligned_width;
         buf_lyt->planes[0].aligned_height = gbo->aligned_height;
         buf_lyt->planes[0].top_left = base;
@@ -2412,10 +2501,10 @@ int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
 //File read for debug level configuration
 void config_dbg_lvl(void)
 {
-    FILE *fp=NULL;
+    FILE *fp = NULL;
 
     fp = fopen("/data/misc/display/gbm_dbg_cfg.txt", "r");
-    if(fp==NULL)
+    if(fp == NULL)
         LOG(LOG_INFO," Opening of dbg config file failed\n %s\n",strerror(errno));
     else {
         fscanf(fp, "%d", &g_debug_level);
@@ -2438,7 +2527,7 @@ void get_time_in_usec(long long int *time_usec)
   }
   printf("%lld microseconds since epoch\n", timestamp_usec);
 
-  *time_usec=timestamp_usec;
+  *time_usec = timestamp_usec;
 }
 
 
@@ -2446,7 +2535,7 @@ int msmgbm_bo_dump(struct gbm_bo * gbo)
 {
     FILE *fptr = NULL;
     static int count = 1;
-    const char file_nme[100] ="/data/misc/display/gbm_dump";
+    const char file_nme[100] = "/data/misc/display/gbm_dump";
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
     int mappedNow = 0;
     size_t size = gbo->size;
@@ -2486,13 +2575,13 @@ int msmgbm_bo_dump(struct gbm_bo * gbo)
     }
 
     //Read from BO and write to file
-    ret=fwrite(msm_gbm_bo->cpuaddr,1,size,fptr);
-    if(ret!=size)
+    ret = fwrite(msm_gbm_bo->cpuaddr, 1, size, fptr);
+    if(ret != size)
     {
         LOG(LOG_ERR,"File write size mismatch i/p=%d o/p=%d\n %s\n",size,ret,strerror(errno));
-        ret=GBM_ERROR_BAD_VALUE;
+        ret = GBM_ERROR_BAD_VALUE;
     }else
-        ret=GBM_ERROR_NONE;
+        ret = GBM_ERROR_NONE;
 
     if(mappedNow){ //Unmap BO, if we mapped it.
         msmgbm_bo_cpu_unmap(gbo);

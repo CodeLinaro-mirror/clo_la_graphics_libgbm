@@ -388,6 +388,8 @@ extern "C" {
 typedef struct generic_plane {
     uint32_t *top_left;         /* pointer to the first byte of the top-left
                                    pixel of the plane. */
+                                /* NOTE: For secured buffers this pointer is
+                                   NULL */
     int32_t component_id;       /* ID to represent  */
     uint32_t aligned_width;     /* Aligned width  in pixels */
     uint32_t aligned_height;    /* Aligned height in pixels*/
