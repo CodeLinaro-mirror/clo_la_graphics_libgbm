@@ -201,8 +201,10 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
             ret = msmgbm_bo_cpu_unmap(bo);
 
          //Delete the Map entries if any
-        if(decr_refcnt(bo->ion_fd))
+        if((decr_refcnt(bo->ion_fd)) && (!msm_gbm_bo->import_flg))
         {
+            LOG(LOG_INFO,"Currently closing fd=%d\n",bo->ion_fd);
+
             /*
              * Close the fd's for both BO and Metadata
              */
@@ -211,7 +213,6 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
                     LOG(LOG_ERR,"Failed to Close bo->ion_fd=%d\n%s\n",
                                              bo->ion_fd,strerror(errno));
             }
-
 
             if(bo->ion_metadata_fd >= 0){
                 if(close(bo->ion_metadata_fd))
@@ -620,13 +621,15 @@ msmgbm_bo_create(struct gbm_device *gbm,
     gbmbo->handle.u32 = gem_handle;
     gbmbo->ion_metadata_fd = mt_fd_data.fd;
     gbmbo->metadata_handle.u32 = mt_gem_handle;
-    gbmbo->fbid =0;                                     //$ drmModeAddFB2 ?
+    gbmbo->fbid = 0;                                     //$ drmModeAddFB2 ?
     gbmbo->format = format;
     gbmbo->width = width;                               //BO width
     gbmbo->height= height;                              //BO height
     gbmbo->stride= aligned_width*Bpp;
     gbmbo->size = size;                                 // Calculated by qry_size
-    gbmbo->usage_flags=usage;
+    gbmbo->usage_flags = usage;
+    gbmbo->aligned_width = aligned_width;
+    gbmbo->aligned_height = aligned_height;
     gbmbo->bo_destroy = msmgbm_bo_destroy;
     gbmbo->bo_get_fd = msmgbm_bo_get_fd;
     gbmbo->bo_get_device = msmgbm_bo_get_device;
@@ -694,7 +697,7 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     }
     else
     {
-        LOG(LOG_ERR,"Search failed so register_to_map\n",
+        LOG(LOG_INFO,"Search failed so register_to_map\n",
                                                     __func__,__LINE__);
         //Copy the buffer info credentials
         gbo_info.fd=buffer_info->fd;
@@ -762,6 +765,8 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     gbmbo->height        = buffer_info->height;
     gbmbo->stride        = Bpp*aligned_width;
     gbmbo->size          = size;
+    gbmbo->aligned_width  = aligned_width;
+    gbmbo->aligned_height = aligned_height;
     gbmbo->bo_destroy    = msmgbm_bo_destroy;
     gbmbo->bo_get_fd     = msmgbm_bo_get_fd;
     gbmbo->bo_get_device = msmgbm_bo_get_device;
@@ -771,6 +776,7 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     gbmbo->metadata_handle.u32 = NULL;
     msm_gbmbo->size      = size;
     msm_gbmbo->magic     = QCMAGIC;
+    msm_gbmbo->import_flg = 1;
 
     return gbmbo;
 
@@ -872,7 +878,7 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
     memset(&mtdadta_gemimport_req, 0, sizeof(mtdadta_gemimport_req));
 
     if(buffer_info->metadata_fd < 0)
-        LOG(LOG_ERR,"INVALID Metadata File descriptor provided(%d)\n",buffer_info->metadata_fd);
+        LOG(LOG_DBG,"INVALID Metadata File descriptor provided(%d)\n",buffer_info->metadata_fd);
     else
     {
         /* Import the gem handle for metadata BO */
@@ -915,6 +921,8 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
     gbmbo->height        = buffer_info->height;
     gbmbo->stride        = Bpp*aligned_width;
     gbmbo->size          = size;
+    gbmbo->aligned_width  = aligned_width;
+    gbmbo->aligned_height = aligned_height;
     gbmbo->bo_destroy    = msmgbm_bo_destroy;
     gbmbo->bo_get_fd     = msmgbm_bo_get_fd;
     gbmbo->bo_get_device = msmgbm_bo_get_device;
@@ -924,6 +932,7 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
     gbmbo->metadata_handle.u32 = mtdadta_gemimport_req.handle;
     msm_gbmbo->size      = size;
     msm_gbmbo->magic     = QCMAGIC;
+    msm_gbmbo->import_flg = 1;
 
     return gbmbo;
 
@@ -973,7 +982,8 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
-    LOG(LOG_DBG," format: 0x%x width: %d height: %d \n", buffer_info->format, buffer_info->width, buffer_info->height);
+    LOG(LOG_INFO," fd=%d format: 0x%x width: %d height: %d \n",buffer_info->fd, buffer_info->format,
+                                                            buffer_info->width, buffer_info->height);
     if(1 == IsFormatSupported(buffer_info->format))
         Bpp = GetFormatBpp(buffer_info->format);
     else
@@ -982,8 +992,6 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
                                                     buffer_info->format);
         return NULL;
     }
-
-    LOG(LOG_DBG," MAP table search to begin\n");
 
     //Search Map for a valid entry
     struct gbm_buf_info temp_buf_info;
@@ -1003,11 +1011,12 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     }
     else
     {
-        LOG(LOG_ERR," MAP table is empty\n");
+        LOG(LOG_INFO," MAP table is empty\n");
 
         lock();
         register_to_hashmap(buffer_info->fd, buffer_info);
         incr_refcnt(buffer_info->fd);
+        LOG(LOG_INFO,"Registered fd=%d to table\n",buffer_info->fd);
         unlock();
 
     }
@@ -1019,15 +1028,15 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &gemimport_req);
 
     if (ret != 0){
-        LOG(LOG_ERR,"PRIME FD to Handle failed on device(%x), error = %d\n",
-                                                            msm_dev,ret);
+        LOG(LOG_ERR,"PRIME FD to Handle failed on device(%x)\n %s\n",
+                                               msm_dev,strerror(errno));
         return NULL;
     }
 
     memset(&mtdadta_gemimport_req, 0, sizeof(mtdadta_gemimport_req));
 
     if(buffer_info->metadata_fd < 0)
-        LOG(LOG_ERR,"INVALID Metadata File descriptor provided(%d)\n",
+        LOG(LOG_DBG,"INVALID Metadata File descriptor provided(%d)\n",
                                              buffer_info->metadata_fd);
     else
     {
@@ -1038,8 +1047,8 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
         ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &mtdadta_gemimport_req);
 
         if (ret != 0){
-            LOG(LOG_ERR,"PRIME FD to Handle failed on device(%x), error = %d\n",
-                                                                   msm_dev,ret);
+            LOG(LOG_ERR,"PRIME FD to Handle failed on device(%x)\n %s\n",
+                                                   msm_dev,strerror(errno));
             return NULL;
         }
     }
@@ -1072,6 +1081,8 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     gbmbo->width           = buffer_info->width;
     gbmbo->height          = buffer_info->height;
     gbmbo->stride          = Bpp*aligned_width;
+    gbmbo->aligned_width   = aligned_width;
+    gbmbo->aligned_height  = aligned_height;
     gbmbo->size            = size;
     gbmbo->bo_destroy      = msmgbm_bo_destroy;
     gbmbo->bo_get_fd       = msmgbm_bo_get_fd;
@@ -1082,6 +1093,7 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     gbmbo->metadata_handle.u32 = NULL;
     msm_gbmbo->size            = size;
     msm_gbmbo->magic           = QCMAGIC;
+    msm_gbmbo->import_flg      = 1;
 
     return gbmbo;
 
@@ -2041,6 +2053,26 @@ int msmgbm_perform(int operation, ... )
                 return GBM_ERROR_NONE;
             }
             break;
+        case GBM_PERFORM_GET_BO_ALIGNED_WIDTH:
+            {
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                uint32_t *align_wdth = va_arg(args, uint32_t *);
+
+                *align_wdth = gbo->aligned_width;
+
+                res = GBM_ERROR_NONE;
+            }
+            break;
+        case GBM_PERFORM_GET_BO_ALIGNED_HEIGHT:
+            {
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                uint32_t *align_hght = va_arg(args, uint32_t *);
+
+                *align_hght = gbo->aligned_height;
+
+                res = GBM_ERROR_NONE;
+            }
+            break;
         case GBM_PERFORM_DUMP_HASH_MAP:
             {
                  msmgbm_dump_hashmap();
@@ -2049,8 +2081,15 @@ int msmgbm_perform(int operation, ... )
              break;
         case GBM_PERFORM_DUMP_BO_CONTENT:
             {
-                struct gbm_bo *gbo= va_arg(args, struct gbm_bo *);
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
                 res = msmgbm_bo_dump(gbo);
+            }
+            break;
+        case GBM_PERFORM_GET_PLANE_INFO:
+            {
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                struct generic_buf_layout_t * buf_lyt = va_arg(args, struct generic_buf_layout_t *);
+                res = msmgbm_get_buf_lyout(gbo, buf_lyt);
             }
             break;
          default:
@@ -2289,6 +2328,84 @@ int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
              break;
      }
 
+    return res;
+}
+
+int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
+{
+    struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
+    void *base = NULL;
+    int res = GBM_ERROR_NONE;
+    int Bpp;
+    int sec_buf_stat = 0;
+    unsigned int ystride, cstride;
+
+
+    if(!gbo || !buf_lyt)
+        return GBM_ERROR_BAD_HANDLE;
+
+    if(gbo->width  <= 0 || gbo->height <= 0){
+        LOG(LOG_ERR,"INVALID width or height\n");
+        return NULL;
+    }
+
+    if(1 == IsFormatSupported(gbo->format))
+        Bpp = GetFormatBpp(gbo->format);
+    else
+    {
+        LOG(LOG_ERR,"Format (0x%x) not supported\n",gbo->format);
+        return NULL;
+    }
+
+    res = msmgbm_get_metadata(gbo, GBM_METADATA_GET_SECURE_BUF_STAT, (void *)&sec_buf_stat);
+    if(res != GBM_ERROR_NONE)
+    {
+        LOG(LOG_ERR,"Could not retreive the security status of the BO\n");
+        return res;
+    }
+
+    //Map only if it is a non-secure buffer
+    if(sec_buf_stat != true)
+    {
+        //If already mapped to the current process, then will use the same
+        base = msm_gbm_bo->cpuaddr;
+        if(!base)
+        {
+            base = mmap(NULL, gbo->size, PROT_READ|PROT_WRITE, MAP_SHARED, gbo->ion_fd, 0);
+            if (base == MAP_FAILED) {
+                LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
+                return GBM_ERROR_BAD_HANDLE;
+            }
+        }
+    }
+    else
+        LOG(LOG_INFO,"It is a secure BO and hence mapping"
+                      " is not possible, base pointer set to NULL\n");
+
+    if(is_format_rgb(gbo->format))
+    {
+        buf_lyt->num_planes = 1;
+        buf_lyt->pixel_format = gbo->format;
+        buf_lyt->planes[0].aligned_width = gbo->aligned_width;
+        buf_lyt->planes[0].aligned_height = gbo->aligned_height;
+        buf_lyt->planes[0].top_left = base;
+        buf_lyt->planes[0].bits_per_component = Bpp;
+        buf_lyt->planes[0].v_increment = ((gbo->aligned_width)*Bpp); //stride
+    }
+    else
+    {
+        switch(gbo->format){
+           //Semiplanar
+            default:
+            case GBM_FORMAT_YCbCr_420_SP:
+            case GBM_FORMAT_YCrCb_420_SP:
+            case GBM_FORMAT_YCbCr_420_SP_VENUS:
+            case GBM_FORMAT_NV12:
+            case GBM_FORMAT_NV12_ENCODEABLE: //Same as YCbCr_420_SP_VENUS
+                 get_yuv_sp_plane_info(base, gbo->width, gbo->height, YUV_420_SP_BPP, buf_lyt);
+                 break;
+        }
+    }
     return res;
 }
 

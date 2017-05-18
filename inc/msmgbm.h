@@ -133,6 +133,7 @@ struct msmgbm_bo {
    uint32_t fbid;
    int ion_handle;
    int ion_mt_handle;
+   int import_flg;
 };
 
 

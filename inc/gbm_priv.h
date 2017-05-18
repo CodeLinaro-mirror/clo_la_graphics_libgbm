@@ -177,6 +177,12 @@ extern "C" {
 #define GBM_PERFORM_DUMP_BO_CONTENT                 0x26 /* Dump the BO buffer contents
                                                             on to a file*/
 
+#define GBM_PERFORM_GET_BO_ALIGNED_WIDTH            0x27 /* Get Aligned width from BO*/
+
+#define GBM_PERFORM_GET_BO_ALIGNED_HEIGHT           0x28 /* Get Aligned height from BO*/
+
+#define GBM_PERFORM_GET_PLANE_INFO                  0x29 /* Get Plane Info from BO*/
+
 /**
  * Error representation for GBM  API's
  *
