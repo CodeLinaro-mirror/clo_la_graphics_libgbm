@@ -218,7 +218,6 @@ void msmgbm_mapper::add_map_entry(int fd) {
   if (it != gbm_buf_map_.end()){
       it->second->IncRef();
   }
-
 }
 
 /**
@@ -236,5 +235,4 @@ int msmgbm_mapper::del_map_entry(int fd) {
        }else
            return 0;
 }
-
 }  // namespace msm_gbm
