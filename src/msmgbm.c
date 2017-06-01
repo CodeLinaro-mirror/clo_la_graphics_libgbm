@@ -2501,9 +2501,7 @@ void config_dbg_lvl(void)
     FILE *fp = NULL;
 
     fp = fopen("/data/misc/display/gbm_dbg_cfg.txt", "r");
-    if(fp == NULL)
-        LOG(LOG_INFO," Opening of dbg config file failed\n %s\n",strerror(errno));
-    else {
+    if(fp) {
         fscanf(fp, "%d", &g_debug_level);
         LOG(LOG_INFO,"\nGBM debug level set=%d\n",g_debug_level);
         fclose(fp);
