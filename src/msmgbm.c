@@ -1420,48 +1420,45 @@ msmgbm_device_destroy(struct gbm_device *gbm)
 static struct gbm_device *
 msmgbm_device_create(int fd)
 {
-    static struct gbm_device *gbmdevice = NULL;
-    static struct msmgbm_device *msm_gbmdevice =  NULL;
+    struct gbm_device *gbmdevice = NULL;
+    struct msmgbm_device *msm_gbmdevice =  NULL;
 
-    if(gbmdevice == NULL)
-    {
-        msm_gbmdevice = (struct msmgbm_device *)calloc(1,sizeof(struct msmgbm_device));
+    msm_gbmdevice = (struct msmgbm_device *)calloc(1,sizeof(struct msmgbm_device));
 
-        if (msm_gbmdevice == NULL) {
-            return NULL;
-        }
-
-        //Update the debug level here
-        config_dbg_lvl();
-
-        //Instantiate the platform wrapper cpp object
-        if(platform_wrap_instnce())
-          return NULL;
-        //Instantiate the mapper cpp object
-        if(msmgbm_mapper_instnce())
-          return NULL;
-
-        lock_init();
-
-        //open the ion device
-        msm_gbmdevice->iondev_fd=ion_open();
-        if (msm_gbmdevice->iondev_fd < 0){
-
-            LOG(LOG_ERR,"Failed to open ION device\n");
-            return NULL;
-        }
-
-        gbmdevice =  &msm_gbmdevice->base;
-        gbmdevice->fd = fd;
-        gbmdevice->destroy = msmgbm_device_destroy;
-        gbmdevice->is_format_supported = msmgbm_device_is_format_supported;
-        gbmdevice->bo_create = msmgbm_bo_create;
-        gbmdevice->bo_import = msmgbm_bo_import;
-        gbmdevice->surface_create = msmgbm_surface_create;
-        msm_gbmdevice->fd = fd;
-        msm_gbmdevice->magic = QCMAGIC;
-
+    if (msm_gbmdevice == NULL) {
+        return NULL;
     }
+
+    //Update the debug level here
+    config_dbg_lvl();
+
+   //Instantiate the platform wrapper cpp object
+   if(platform_wrap_instnce())
+     return NULL;
+
+    //Instantiate the mapper cpp object
+    if(msmgbm_mapper_instnce())
+      return NULL;
+
+    lock_init();
+
+    //open the ion device
+    msm_gbmdevice->iondev_fd=ion_open();
+    if (msm_gbmdevice->iondev_fd < 0){
+
+        LOG(LOG_ERR,"Failed to open ION device\n");
+        return NULL;
+    }
+
+    gbmdevice =  &msm_gbmdevice->base;
+    gbmdevice->fd = fd;
+    gbmdevice->destroy = msmgbm_device_destroy;
+    gbmdevice->is_format_supported = msmgbm_device_is_format_supported;
+    gbmdevice->bo_create = msmgbm_bo_create;
+    gbmdevice->bo_import = msmgbm_bo_import;
+    gbmdevice->surface_create = msmgbm_surface_create;
+    msm_gbmdevice->fd = fd;
+    msm_gbmdevice->magic = QCMAGIC;
 
     return gbmdevice;
 }
@@ -2504,9 +2501,7 @@ void config_dbg_lvl(void)
     FILE *fp = NULL;
 
     fp = fopen("/data/misc/display/gbm_dbg_cfg.txt", "r");
-    if(fp == NULL)
-        LOG(LOG_INFO," Opening of dbg config file failed\n %s\n",strerror(errno));
-    else {
+    if(fp) {
         fscanf(fp, "%d", &g_debug_level);
         LOG(LOG_INFO,"\nGBM debug level set=%d\n",g_debug_level);
         fclose(fp);

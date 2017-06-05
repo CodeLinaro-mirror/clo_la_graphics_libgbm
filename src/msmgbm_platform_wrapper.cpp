@@ -55,7 +55,7 @@ void qry_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int *alignedw,
  *
  */
 unsigned int qry_size(gbm_bufdesc *desc, unsigned int alignedw, unsigned int alignedh){
-    return platform_wrap_->get_size(desc->Format,desc->Height,desc->Width,0,alignedw,alignedh);
+    return platform_wrap_->get_size(desc->Format, desc->Width, desc->Height, 0, alignedw, alignedh);
 }
 
 
@@ -305,7 +305,8 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
         case GBM_FORMAT_NV12_ENCODEABLE:
         case GBM_FORMAT_NV12:
             size = VENUS_BUFFER_SIZE(COLOR_FMT_NV12, width, height);
-            LOG(LOG_INFO," VENUS_BUF_SIZE=%u\n",__func__,__LINE__,size);
+            LOG(LOG_INFO," VENUS_BUF_SIZE=%u, computed for Width=%u, Height=%u\n",
+                                  size, width, height);
             break;
         case GBM_FORMAT_YCrCb_420_SP_VENUS:
             size = VENUS_BUFFER_SIZE(COLOR_FMT_NV21, width, height);
