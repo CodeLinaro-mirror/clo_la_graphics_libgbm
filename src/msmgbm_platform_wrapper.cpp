@@ -220,7 +220,9 @@ int platform_wrap::is_valid_rgb_fmt(int format){
         case GBM_FORMAT_RGBA8888:
         case GBM_FORMAT_RGBX8888:
         case GBM_FORMAT_XRGB8888:
+        case GBM_FORMAT_XBGR8888:
         case GBM_FORMAT_ARGB8888:
+        case GBM_FORMAT_ABGR8888:
              is_supported = 1;
              break;
         default:
