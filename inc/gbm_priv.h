@@ -325,7 +325,9 @@ extern "C" {
 
 #define GBM_FORMAT_YCbCr_420_SP_VENUS_UBWC                  fourcc_mod_code(QTI, 46)
 
-#define GBM_FORMAT_YCbCr_420_TP10_UBWC                      fourcc_mod_code(QTI, 47)
+#define GBM_FORMAT_YCbCr_420_TP10_UBWC                      __gbm_fourcc_code('Q', '1', '2', 'A')
+
+#define GBM_FORMAT_YCbCr_420_P010_UBWC                      __gbm_fourcc_code('Q', '1', '2', 'B')
 
 
 /**
