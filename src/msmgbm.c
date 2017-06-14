@@ -273,7 +273,9 @@ static int GetFormatBpp(uint32_t format)
         case GBM_FORMAT_RGBA8888:
         case GBM_FORMAT_RGBX8888:
         case GBM_FORMAT_XRGB8888:
+        case GBM_FORMAT_XBGR8888:
         case GBM_FORMAT_ARGB8888:
+        case GBM_FORMAT_ABGR8888:
             return 4;
         case GBM_FORMAT_YCbCr_420_SP:
         case GBM_FORMAT_YCrCb_420_SP:
@@ -299,7 +301,9 @@ static int IsFormatSupported(uint32_t format)
         case GBM_FORMAT_RGBA8888:
         case GBM_FORMAT_RGBX8888:
         case GBM_FORMAT_XRGB8888:
+        case GBM_FORMAT_XBGR8888:
         case GBM_FORMAT_ARGB8888:
+        case GBM_FORMAT_ABGR8888:
         case GBM_FORMAT_YCbCr_420_SP:
         case GBM_FORMAT_YCrCb_420_SP:
         case GBM_FORMAT_YCbCr_420_SP_VENUS:
@@ -327,7 +331,9 @@ is_format_rgb(uint32_t format)
         case GBM_FORMAT_RGBA8888:
         case GBM_FORMAT_RGBX8888:
         case GBM_FORMAT_XRGB8888:
+        case GBM_FORMAT_XBGR8888:
         case GBM_FORMAT_ARGB8888:
+        case GBM_FORMAT_ABGR8888:
             result = 1;
             break;
         default:
