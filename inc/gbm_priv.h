@@ -21,7 +21,7 @@ extern "C" {
 #include <stddef.h>
 #include <stdarg.h>
 #include <gbm.h>
-
+#include <color_metadata.h>
 /**
  * These are the usage flags used by the clients during allocation to
  * indicate the purpose of allocation to the gbm backend.
@@ -65,6 +65,7 @@ extern "C" {
 
 #define GBM_METADATA_GET_SECURE_BUF_STAT      0x00000080 /*Param type to query secure buffer status*/
 
+#define GBM_METADATA_GET_COLOR_METADATA       0x00000100 /*Param type to query Color Metadata*/
 
 /**
  *  These are the parameter types to be used by the clients to set metadata info from gbm backend
@@ -84,6 +85,7 @@ extern "C" {
 
 #define GBM_METADATA_SET_S3DFORMAT            0x00000040 /*Param type to set S3D format field*/
 
+#define GBM_METADATA_SET_COLOR_METADATA       0x00000080 /*Param type to set Color Metadata*/
 
 /**
  * These define the color space value for the Metadata Color space entry
@@ -182,6 +184,11 @@ extern "C" {
 #define GBM_PERFORM_GET_BO_ALIGNED_HEIGHT           0x28 /* Get Aligned height from BO*/
 
 #define GBM_PERFORM_GET_PLANE_INFO                  0x29 /* Get Plane Info from BO*/
+
+#define GBM_PERFORM_DEFAULT_INIT_COLOR_META         0x30 /*Initialize Color Meta structure with
+                                                           default values to validate */
+
+#define GBM_PERFORM_DUMP_COLOR_META                 0x31 /*Dump Color Meta structure */
 
 /**
  * Error representation for GBM  API's
@@ -462,6 +469,7 @@ struct meta_data_t {
    int      is_buffer_secure;   /* Flag to query if buffer is secure*/
    int      igc;                /* IGC value*/
    float    refresh_rate;       /* video referesh rate*/
+   ColorMetaData color_info; /* Color Aspects + HDR info */
 };
 
 /**
