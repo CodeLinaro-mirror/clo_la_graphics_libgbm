@@ -26,6 +26,7 @@
 #include <linux/msm_ion.h>
 #include <gbm_priv.h>
 #include <msmgbm.h>
+#include <media/msm_media_info.h>
 #ifdef BUILD_HAS_WAYLAND_SUPPORT
 #include <wayland-server.h>
 #endif
@@ -40,6 +41,7 @@
 #define msmgbm_get_priv gbm_get_priv
 #define PAGE_SIZE (4096)
 #define ROUND_UP_PAGESIZE(x) (x + (PAGE_SIZE-1)) & ~(PAGE_SIZE-1)
+#define ALIGN(x, align) (((x) + ((align)-1)) & ~((align)-1))
 
 //Global variables
 int g_debug_level = LOG_INFO;
@@ -309,6 +311,8 @@ static int IsFormatSupported(uint32_t format)
         case GBM_FORMAT_YCbCr_420_SP_VENUS:
         case GBM_FORMAT_NV12_ENCODEABLE:
         case GBM_FORMAT_NV12:
+        case GBM_FORMAT_YCbCr_420_TP10_UBWC:
+        case GBM_FORMAT_YCbCr_420_P010_UBWC:
             is_supported = 1;
             LOG(LOG_DBG,"Valid format\n");
             break;
@@ -1035,6 +1039,7 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
 
     LOG(LOG_INFO," fd=%d format: 0x%x width: %d height: %d \n",buffer_info->fd, buffer_info->format,
                                                             buffer_info->width, buffer_info->height);
+
     if(1 == IsFormatSupported(buffer_info->format))
         Bpp = GetFormatBpp(buffer_info->format);
     else
@@ -2342,6 +2347,7 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     return res;
 }
 
+
 void get_yuv_sp_plane_info(uint32_t base, int width, int height, int bpp,
                        generic_buf_layout_t *buf_lyt)
 {
@@ -2363,6 +2369,41 @@ void get_yuv_sp_plane_info(uint32_t base, int width, int height, int bpp,
     buf_lyt->planes[2].h_increment = CHROMA_STEP*bpp;
 
 }
+
+
+void get_yuv_ubwc_sp_plane_info(uint64_t base, int width, int height,
+                          int color_format, generic_buf_layout_t *buf_lyt)
+{
+   // UBWC buffer has these 4 planes in the following sequence:
+   // Y_Meta_Plane, Y_Plane, UV_Meta_Plane, UV_Plane
+   unsigned int y_meta_stride, y_meta_height, y_meta_size;
+   unsigned int y_stride, y_height, y_size;
+   unsigned int c_meta_stride, c_meta_height, c_meta_size;
+   unsigned int alignment = 4096;
+
+   y_meta_stride = VENUS_Y_META_STRIDE(color_format, width);
+   y_meta_height = VENUS_Y_META_SCANLINES(color_format, height);
+   y_meta_size = ALIGN((y_meta_stride * y_meta_height), alignment);
+
+   y_stride = VENUS_Y_STRIDE(color_format, width);
+   y_height = VENUS_Y_SCANLINES(color_format, height);
+   y_size = ALIGN((y_stride * y_height), alignment);
+
+   c_meta_stride = VENUS_UV_META_STRIDE(color_format, width);
+   c_meta_height = VENUS_UV_META_SCANLINES(color_format, height);
+   c_meta_size = ALIGN((c_meta_stride * c_meta_height), alignment);
+
+   buf_lyt->num_planes = DUAL_PLANES;
+
+   buf_lyt->planes[0].top_left = (void*)(base + y_meta_size);
+   buf_lyt->planes[1].top_left = (void*)(base + y_meta_size + y_size + c_meta_size);
+   buf_lyt->planes[2].top_left = (void*)(base + y_meta_size + y_size +
+                       c_meta_size + 1);
+   buf_lyt->planes[0].v_increment = y_stride;
+   buf_lyt->planes[1].v_increment = VENUS_UV_STRIDE(color_format, width);
+}
+
+
 
 int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
@@ -2415,6 +2456,14 @@ int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
         case GBM_FORMAT_NV12:
         case GBM_FORMAT_NV12_ENCODEABLE: //Same as YCbCr_420_SP_VENUS
              get_yuv_sp_plane_info(base, gbo->width, gbo->height, YUV_420_SP_BPP, buf_lyt);
+             break;
+        case GBM_FORMAT_YCbCr_420_TP10_UBWC:
+             get_yuv_ubwc_sp_plane_info(base, gbo->width, gbo->height,
+                                        COLOR_FMT_NV12_BPP10_UBWC, buf_lyt);
+             break;
+        case GBM_FORMAT_YCbCr_420_P010_UBWC:
+             get_yuv_ubwc_sp_plane_info(base, gbo->width, gbo->height,
+                                        COLOR_FMT_P010_UBWC, buf_lyt);
              break;
      }
 
@@ -2495,6 +2544,14 @@ int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
             case GBM_FORMAT_NV12:
             case GBM_FORMAT_NV12_ENCODEABLE: //Same as YCbCr_420_SP_VENUS
                  get_yuv_sp_plane_info(base, gbo->width, gbo->height, YUV_420_SP_BPP, buf_lyt);
+                 break;
+            case GBM_FORMAT_YCbCr_420_TP10_UBWC:
+                 get_yuv_ubwc_sp_plane_info(base, gbo->width, gbo->height,
+                                            COLOR_FMT_NV12_BPP10_UBWC, buf_lyt);
+                 break;
+            case GBM_FORMAT_YCbCr_420_P010_UBWC:
+                 get_yuv_ubwc_sp_plane_info(base, gbo->width, gbo->height,
+                                            COLOR_FMT_P010_UBWC, buf_lyt);
                  break;
         }
     }

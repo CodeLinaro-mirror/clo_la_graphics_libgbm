@@ -458,6 +458,11 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
       *alignedw = INT(VENUS_Y_STRIDE(COLOR_FMT_NV21, width));
       *alignedh = INT(VENUS_Y_SCANLINES(COLOR_FMT_NV21, height));
       break;
+    case GBM_FORMAT_YCbCr_420_TP10_UBWC:
+      // The macro returns the stride which is 4/3 times the width, hence * 3/4
+      *alignedw = (VENUS_Y_STRIDE(COLOR_FMT_NV12_BPP10_UBWC, width) * 3) / 4;
+      *alignedh = VENUS_Y_SCANLINES(COLOR_FMT_NV12_BPP10_UBWC, height);
+      break;
     case GBM_FORMAT_BLOB:
     case GBM_FORMAT_RAW_OPAQUE:
       break;
@@ -477,6 +482,8 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
 bool platform_wrap::is_valid_ubwc_fmt(int format) {
   switch (format) {
     case GBM_FORMAT_YCbCr_420_SP_VENUS_UBWC:
+    case GBM_FORMAT_YCbCr_420_TP10_UBWC:
+    case GBM_FORMAT_YCbCr_420_P010_UBWC:
       return true;
     default:
       return false;
@@ -627,6 +634,9 @@ unsigned int platform_wrap::get_ubwc_size(int width, int height, int format, uns
       break;
     case GBM_FORMAT_YCbCr_420_TP10_UBWC:
       size = VENUS_BUFFER_SIZE(COLOR_FMT_NV12_BPP10_UBWC, width, height);
+      break;
+    case GBM_FORMAT_YCbCr_420_P010_UBWC:
+      size = VENUS_BUFFER_SIZE(COLOR_FMT_P010_UBWC, width, height);
       break;
     default:
       LOG(LOG_ERR," Unsupported pixel format: 0x%x\n",format);

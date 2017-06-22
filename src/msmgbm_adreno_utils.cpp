@@ -180,6 +180,10 @@ ADRENOPIXELFORMAT adreno_mem_info::get_gpu_pxl_fmt(unsigned int gbm_format) {
     case GBM_FORMAT_YCbCr_420_SP_VENUS_UBWC:
     case GBM_FORMAT_NV12:
       return ADRENO_PIXELFORMAT_NV12_EXT;
+    case GBM_FORMAT_YCbCr_420_TP10_UBWC:
+      return ADRENO_PIXELFORMAT_TP10;
+    case GBM_FORMAT_YCbCr_420_P010_UBWC:
+      return ADRENO_PIXELFORMAT_P010;
     default:
       LOG(LOG_ERR,":No map for format: 0x%x",gbm_format);
       break;
