@@ -196,6 +196,8 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
 
         LOG(LOG_DBG," \nmsm_gbm_bo->cpuaddr=0x%x\n msm_gbm_bo->mt_cpuaddr=0x%x\n",
                                 msm_gbm_bo->cpuaddr, msm_gbm_bo->mt_cpuaddr);
+
+        LOG(LOG_DBG,"Destroy called for fd=%d",bo->ion_fd);
         /*
          * Perform unmap of both the BO buffer and Metadata
          * We are only handling CPU mapping here
@@ -744,8 +746,9 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     {
         LOG(LOG_DBG,"Map retrieved buf info\n gbm_buf_info.width=%d\n",
                                                         gbo_info.width);
-        LOG(LOG_DBG,"gbm_buf_info.height=%d\n gbm_buf_info.format = %d\n",
-                                        gbo_info.height,gbo_info.format);
+        LOG(LOG_DBG,"gbm_buf_info.fd,gbm_buf_info.metadata_fd,"
+                    "gbm_buf_info.height=%d\n gbm_buf_info.format = %d\n",
+                    gbo_info.fd,gbo_info.metadata_fd,gbo_info.height,gbo_info.format);
 
         //If we have a valid entry within the map table then Increment ref count
         incr_refcnt(buffer_info->fd);
@@ -756,6 +759,7 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
                                                     __func__,__LINE__);
         //Copy the buffer info credentials
         gbo_info.fd=buffer_info->fd;
+        gbo_info.metadata_fd = -1; //since we do not have meta fd info here
         gbo_info.format=buffer_info->format;
         gbo_info.width=buffer_info->width;
         gbo_info.height=buffer_info->height;
@@ -812,7 +816,7 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
 
     gbmbo                = &msm_gbmbo->base;
     gbmbo->ion_fd        = buffer_info->fd;
-    gbmbo->ion_metadata_fd = -1;
+    gbmbo->ion_metadata_fd = gbo_info.metadata_fd;
     gbmbo->handle.u32    = gemimport_req.handle;
     gbmbo->usage_flags   = usage;
     gbmbo->format        = buffer_info->format;
@@ -832,6 +836,12 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     msm_gbmbo->size      = size;
     msm_gbmbo->magic     = QCMAGIC;
     msm_gbmbo->import_flg = 1;
+
+    LOG(LOG_DBG,"Imported BO Info as below:\n");
+    LOG(LOG_DBG,"gbmbo->ion_fd=%d,gbmbo->ion_metadata_fd=%d,"
+        "gbmbo->width=%d,gbmbo->height=%d,gbmbo->format=0x%x\n",
+        gbmbo->ion_fd,gbmbo->ion_metadata_fd,gbmbo->width,
+        gbmbo->height,gbmbo->format);
 
     return gbmbo;
 
@@ -1064,6 +1074,12 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
                              temp_buf_info.height);
         LOG(LOG_DBG,"temp_buf_info.format=%d\n",
                                     temp_buf_info.format);
+        LOG(LOG_DBG,"temp_buf_info.meta_fd=%d\n",
+                                    temp_buf_info.metadata_fd);
+
+        //if the current metadata fd is invalid we need to override
+        if(buffer_info->metadata_fd < 0)
+            buffer_info->metadata_fd = temp_buf_info.metadata_fd;
     }
     else
     {
@@ -1150,6 +1166,12 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     msm_gbmbo->size            = size;
     msm_gbmbo->magic           = QCMAGIC;
     msm_gbmbo->import_flg      = 1;
+
+    LOG(LOG_DBG,"Imported BO Info as below:\n");
+    LOG(LOG_DBG,"gbmbo->ion_fd=%d,gbmbo->ion_metadata_fd=%d,"
+        "gbmbo->width=%d,gbmbo->height=%d,gbmbo->format=0x%x\n",
+        gbmbo->ion_fd,gbmbo->ion_metadata_fd,gbmbo->width,
+        gbmbo->height,gbmbo->format);
 
     return gbmbo;
 
@@ -1470,6 +1492,8 @@ msmgbm_device_create(int fd)
     gbmdevice->surface_create = msmgbm_surface_create;
     msm_gbmdevice->fd = fd;
     msm_gbmdevice->magic = QCMAGIC;
+
+    LOG(LOG_DBG,"gbm device fd= %d\n",gbmdevice->fd);
 
     return gbmdevice;
 }
@@ -2147,6 +2171,20 @@ int msmgbm_perform(int operation, ... )
                 res = msmgbm_get_buf_lyout(gbo, buf_lyt);
             }
             break;
+        case GBM_PERFORM_DEFAULT_INIT_COLOR_META:
+            {
+                struct ColorMetaData *clr_mta = va_arg(args, struct ColorMetaData *);
+                msmsgbm_default_init_hdr_color_info_mdata(clr_mta);
+                res = GBM_ERROR_NONE;
+            }
+            break;
+        case GBM_PERFORM_DUMP_COLOR_META:
+            {
+                struct ColorMetaData *clr_mta = va_arg(args, struct ColorMetaData *);
+                msmgbm_log_hdr_color_info_mdata(clr_mta);
+                res = GBM_ERROR_NONE;
+            }
+            break;
          default:
                 LOG(LOG_INFO,"PERFORM Operation not supported\n");
             break;
@@ -2220,6 +2258,9 @@ int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
              break;
         case GBM_METADATA_SET_IGC:
              data->igc = *((int *)param);
+             break;
+        case GBM_METADATA_SET_COLOR_METADATA:
+             data->color_info = *((ColorMetaData *)param);
              break;
         default:
             LOG(LOG_ERR," Operation currently not supported\n");
@@ -2330,6 +2371,9 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
             break;
         case GBM_METADATA_GET_IGC:
             *((int *)param) = data->igc;
+            break;
+        case GBM_METADATA_GET_COLOR_METADATA:
+            *((ColorMetaData *)param) = data->color_info;
             break;
         default:
             LOG(LOG_ERR," Operation currently not supported\n");
@@ -2469,6 +2513,65 @@ int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
 
     return res;
 }
+
+void msmgbm_log_hdr_color_info_mdata(ColorMetaData * color_mdata)
+{
+    uint8_t i = 0;
+    uint8_t j = 0;
+
+    LOG(LOG_DBG,"setMetaData COLOR_METADATA : color_primaries = 0x%x,"
+                "range = 0x%x, transfer = 0x%x, matrix = 0x%x",
+                 color_mdata->colorPrimaries, color_mdata->range,
+                 color_mdata->transfer, color_mdata->matrixCoefficients);
+
+    for(i = 0; i < 3; i++) {
+        for(j = 0; j < 2; j++) {
+            LOG(LOG_DBG,"setMetadata COLOR_METADATA : rgb_primaries[%d][%d] = 0x%x",
+                i, j, color_mdata->masteringDisplayInfo.primaries.rgbPrimaries[i][j]);
+        }
+    }
+
+    LOG(LOG_DBG,"setMetadata COLOR_METADATA : white_point[0] = 0x%x white_point[1] = 0x%x",
+                    color_mdata->masteringDisplayInfo.primaries.whitePoint[0],
+                    color_mdata->masteringDisplayInfo.primaries.whitePoint[1]);
+
+    LOG(LOG_DBG,"setMetadata COLOR_METADATA : max_disp_lum = 0x%x min_disp_lum = 0x%x",
+                    color_mdata->masteringDisplayInfo.maxDisplayLuminance,
+                    color_mdata->masteringDisplayInfo.minDisplayLuminance);
+
+    LOG(LOG_DBG,"setMetadata COLOR_METADATA : max_cll = 0x%x min_pall = 0x%x",
+                    color_mdata->contentLightLevel.maxContentLightLevel,
+                    color_mdata->contentLightLevel.minPicAverageLightLevel);
+
+}
+
+
+void msmsgbm_default_init_hdr_color_info_mdata(ColorMetaData * color_mdata)
+{
+    uint8_t i = 0;
+    uint8_t j = 0;
+    uint8_t k = 0;
+
+    color_mdata->colorPrimaries      = 0xAB;
+    color_mdata->range               = 0xCD;
+    color_mdata->transfer            = 0xEF;
+    color_mdata->matrixCoefficients  = 0xDE;
+
+    for(i = 0, k = 0xAE; i < 3; i++) {
+        for(j = 0; j < 2; j++, k++)
+            color_mdata->masteringDisplayInfo.primaries.rgbPrimaries[i][j] =(i+j+k);
+    }
+
+    color_mdata->masteringDisplayInfo.primaries.whitePoint[0]   = 0xFA;
+    color_mdata->masteringDisplayInfo.primaries.whitePoint[1]   = 0xFB;
+    color_mdata->masteringDisplayInfo.maxDisplayLuminance   = 0xABCEDF00;
+    color_mdata->masteringDisplayInfo.minDisplayLuminance   = 0xFABADEEF;
+    color_mdata->contentLightLevel.maxContentLightLevel     = 0xDAA0BAAC;
+    color_mdata->contentLightLevel.minPicAverageLightLevel  = 0xFAB0C007;
+
+}
+
+
 
 int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
 {
