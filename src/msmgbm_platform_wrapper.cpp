@@ -58,6 +58,16 @@ unsigned int qry_size(gbm_bufdesc *desc, unsigned int alignedw, unsigned int ali
     return platform_wrap_->get_size(desc->Format, desc->Width, desc->Height, 0, alignedw, alignedh);
 }
 
+/**
+ * Function to check whether the format is UBWC or not from the platform wrapper
+ * @params    gbm format
+ * @return    boolean 0 (non UBWC format)
+ *                    1 (UBWC format)
+ *
+ */
+bool is_valid_ubwc_format( int format) {
+   return platform_wrap_->is_valid_ubwc_fmt(format);
+}
 
 /**
  * Function to delete platform wrapper object

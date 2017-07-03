@@ -18,3 +18,7 @@ libgbm_la_SOURCES = src/gbm.c \
                     src/msmgbm_platform_wrapper.cpp \
                     src/msmgbm_adreno_utils.cpp \
                     src/msmgbm_mapper.cpp
+
+bin_PROGRAMS = gbmtest
+gbmtest_SOURCES = test/gbmtest.c
+gbmtest_LDADD = libgbm.la

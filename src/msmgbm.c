@@ -286,6 +286,7 @@ static int GetFormatBpp(uint32_t format)
         case GBM_FORMAT_YCbCr_420_SP_VENUS:
         case GBM_FORMAT_NV12_ENCODEABLE:
         case GBM_FORMAT_NV12:
+        case GBM_FORMAT_YCbCr_420_TP10_UBWC:
              LOG(LOG_DBG,"YUV format BPP\n");
             return 1;
         default:
@@ -2068,10 +2069,11 @@ int msmgbm_perform(int operation, ... )
             break;
         case GBM_PERFORM_GET_UBWC_STATUS:
             {
-                struct gbm_device *gbm_dev = va_arg(args, struct gbm_device *);
-                unsigned int magic_id = va_arg(args,unsigned int);
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                int *ubwc_status = va_arg(args,int *);
 
-                res = msmgbm_validate_device(gbm_dev);
+                 *ubwc_status = is_valid_ubwc_format(gbo->format);
+                 res = GBM_ERROR_NONE;
             }
             break;
         case GBM_PERFORM_GET_YUV_PLANE_INFO:
