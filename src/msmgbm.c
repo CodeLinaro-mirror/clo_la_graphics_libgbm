@@ -2420,7 +2420,7 @@ void get_yuv_sp_plane_info(uint32_t base, int width, int height, int bpp,
 
     buf_lyt->planes[0].top_left = (uint32_t *)base; //base address
     buf_lyt->planes[1].top_left = (uint32_t *)base ? (base + ystride * height): NULL;
-    buf_lyt->planes[2].top_left = (uint32_t *)base ? (base + ystride * height + YUV_420_SP_BPP): NULL;
+    buf_lyt->planes[2].top_left = (uint32_t *)base ? (base + ystride * height + 1): NULL;
     buf_lyt->planes[0].v_increment = ystride; //stride     in bytes
     buf_lyt->planes[1].v_increment = cstride;
     buf_lyt->planes[2].v_increment = cstride;
@@ -2515,14 +2515,15 @@ int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
         case GBM_FORMAT_YCbCr_420_SP_VENUS:
         case GBM_FORMAT_NV12:
         case GBM_FORMAT_NV12_ENCODEABLE: //Same as YCbCr_420_SP_VENUS
-             get_yuv_sp_plane_info(base, gbo->width, gbo->height, YUV_420_SP_BPP, buf_lyt);
+             get_yuv_sp_plane_info(base, gbo->aligned_width, gbo->aligned_height,
+                                   YUV_420_SP_BPP, buf_lyt);
              break;
         case GBM_FORMAT_YCbCr_420_TP10_UBWC:
-             get_yuv_ubwc_sp_plane_info(base, gbo->width, gbo->height,
+             get_yuv_ubwc_sp_plane_info(base, gbo->aligned_width, gbo->aligned_height,
                                         COLOR_FMT_NV12_BPP10_UBWC, buf_lyt);
              break;
         case GBM_FORMAT_YCbCr_420_P010_UBWC:
-             get_yuv_ubwc_sp_plane_info(base, gbo->width, gbo->height,
+             get_yuv_ubwc_sp_plane_info(base, gbo->aligned_width, gbo->aligned_height,
                                         COLOR_FMT_P010_UBWC, buf_lyt);
              break;
      }
@@ -2662,14 +2663,15 @@ int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
             case GBM_FORMAT_YCbCr_420_SP_VENUS:
             case GBM_FORMAT_NV12:
             case GBM_FORMAT_NV12_ENCODEABLE: //Same as YCbCr_420_SP_VENUS
-                 get_yuv_sp_plane_info(base, gbo->width, gbo->height, YUV_420_SP_BPP, buf_lyt);
+                 get_yuv_sp_plane_info(base, gbo->aligned_width, gbo->aligned_height,
+                                       YUV_420_SP_BPP, buf_lyt);
                  break;
             case GBM_FORMAT_YCbCr_420_TP10_UBWC:
-                 get_yuv_ubwc_sp_plane_info(base, gbo->width, gbo->height,
+                 get_yuv_ubwc_sp_plane_info(base, gbo->aligned_width, gbo->aligned_height,
                                             COLOR_FMT_NV12_BPP10_UBWC, buf_lyt);
                  break;
             case GBM_FORMAT_YCbCr_420_P010_UBWC:
-                 get_yuv_ubwc_sp_plane_info(base, gbo->width, gbo->height,
+                 get_yuv_ubwc_sp_plane_info(base, gbo->aligned_width, gbo->aligned_height,
                                             COLOR_FMT_P010_UBWC, buf_lyt);
                  break;
         }
