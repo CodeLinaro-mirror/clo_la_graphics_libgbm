@@ -159,6 +159,14 @@ extern "C" {
     unsigned int qry_size(gbm_bufdesc *desc, unsigned int alignedw, unsigned int alignedh);
 
     /**
+    * C wrapper Function to check whether the format is UBWC or not.
+    * @params    gbm format
+    * @return    boolean 0 (non UBWC format)
+    *                    1 (UBWC format)
+    */
+    bool is_valid_ubwc_fmt(int format);
+
+    /**
      * C wrapper Function to delete platform wrapper object
      * @return  : None
      *

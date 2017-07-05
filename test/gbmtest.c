@@ -862,6 +862,67 @@ static int test_get_aligned_width_height()
     return 1;
 }
 
+/*
+ * Tests repeated alloc/free with
+ *  querying UBWC status
+ */
+static int test_get_ubwc_status()
+{
+    int i;
+    struct gbm_bo *gb_bo;
+    int ret;
+    int meta_fd;
+    int ubwc_status;
+    void *prm;
+
+    gb_bo = gbm_bo_create(gbm, 1024, 1024, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING);
+    printf("width: %d height:%d stride:%d \n", gbm_bo_get_width(gb_bo), gbm_bo_get_height(gb_bo),
+                                               gbm_bo_get_stride(gb_bo));
+    CHECK(check_bo(gb_bo));
+
+    prm=(void *)&ubwc_status;
+    ret=gbm_perform(GBM_PERFORM_GET_UBWC_STATUS,gb_bo, prm);
+
+    if(ret==GBM_ERROR_NONE) {
+      printf("UBWC status is %d \n", ubwc_status);
+      if(ubwc_status)
+        printf("GBM BO format is UWBC for GBM_FORMAT_XRGB8888\n");
+      else
+        printf("GBM BO format is not UBWC for GBM_FORMAT_XRGB8888\n");
+    } else {
+        printf("Get UBWC failed check\n");
+    return 0;
+    }
+
+    gbm_bo_destroy(gb_bo);
+
+
+    gb_bo = gbm_bo_create(gbm, 1024, 1024, GBM_FORMAT_YCbCr_420_TP10_UBWC, GBM_BO_USE_RENDERING);
+    printf("width: %d height:%d stride:%d \n", gbm_bo_get_width(gb_bo), gbm_bo_get_height(gb_bo),
+                                               gbm_bo_get_stride(gb_bo));
+    CHECK(check_bo(gb_bo));
+
+    prm=(void *)&ubwc_status;
+    ret=gbm_perform(GBM_PERFORM_GET_UBWC_STATUS,gb_bo, prm);
+
+    if(ret==GBM_ERROR_NONE) {
+      printf("UBWC status is %d \n", ubwc_status);
+      if(ubwc_status)
+        printf("GBM BO format is UWBC for GBM_FORMAT_YCbCr_420_TP10_UBWC\n");
+      else
+        printf("GBM BO format is not UBWC for GBM_FORMAT_YCbCr_420_TP10_UBWC\n");
+    } else {
+        printf("Get UBWC failed check\n");
+    return 0;
+    }
+
+    gbm_bo_destroy(gb_bo);
+
+
+    return 1;
+}
+
+
 
 /*
  * Tests repeated alloc/free.
@@ -1649,6 +1710,11 @@ int main(int argc, char *argv[])
             result &= test_get_aligned_width_height();
             result &= test_destroy();
         break;
+        case 17:
+            result &= test_init();
+            result &= test_get_ubwc_status();
+            result &= test_destroy();
+        break;
         default:
             printf("Please Enter Test No:\n");
             printf("1 for Create/Destroy GBM device\n");
@@ -1667,6 +1733,7 @@ int main(int argc, char *argv[])
             printf("14 for GBM  Multiple device/destroy calls\n");
             printf("15 Test Metadata fd\n");
             printf("16 Test Get aligned width and height\n");
+            printf("17 Test Get UBWC status\n");
             return 0;
             break;
     }
