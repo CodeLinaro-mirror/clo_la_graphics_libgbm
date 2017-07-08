@@ -2193,11 +2193,14 @@ int msmgbm_perform(int operation, ... )
                 uint32_t *align_wdth = va_arg(args, uint32_t *);
                 uint32_t *align_hght = va_arg(args, uint32_t *);
                 uint32_t *size = va_arg(args, uint32_t *);
+
                 struct gbm_bufdesc bufdesc = {buf_info->width, buf_info->height,
-				                              buf_info->format, 0};
+                                              buf_info->format, 0};
 
                 qry_aligned_wdth_hght(&bufdesc, align_wdth, align_hght);
-                *size = qry_size(&bufdesc, align_wdth, align_hght);
+
+                *size = qry_size(&bufdesc, *align_wdth, *align_hght);
+
                 res = GBM_ERROR_NONE;
             }
             break;
