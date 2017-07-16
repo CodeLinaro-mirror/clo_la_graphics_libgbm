@@ -463,12 +463,12 @@ msmgbm_bo_create(struct gbm_device *gbm,
      * has to be allocated from.
      * Also cache/non cache buffer allocation
      */
-    if(usage & GBM_BO_USAGE_PROTECTED_QTI) {
-        ionAllocData.heap_id_mask= ION_HEAP(ION_SECURE_HEAP_ID); /* Secure Heap */
-        ionAllocData.flags= ION_FLAG_SECURE;
+    if (usage & GBM_BO_USAGE_PROTECTED_QTI) {
+        ionAllocData.heap_id_mask = ION_HEAP(ION_SECURE_HEAP_ID); /* Secure Heap */
+        ionAllocData.flags = ION_FLAG_SECURE | ION_FLAG_CP_PIXEL;
     }else {
-        ionAllocData.heap_id_mask= ION_HEAP(ION_SYSTEM_HEAP_ID); /* System Heap */
-        ionAllocData.flags=0;
+        ionAllocData.heap_id_mask = ION_HEAP(ION_SYSTEM_HEAP_ID); /* System Heap */
+        ionAllocData.flags = 0;
     }
 
     ionAllocData.len = size;
