@@ -166,10 +166,12 @@ unsigned int  adreno_mem_info::get_gpu_pxl_align() {
 ADRENOPIXELFORMAT adreno_mem_info::get_gpu_pxl_fmt(unsigned int gbm_format) {
 
   switch (gbm_format) {
-    case GBM_FORMAT_RGBA8888:
-      return ADRENO_PIXELFORMAT_R8G8B8A8;
-    case GBM_FORMAT_RGBX8888:
+    case GBM_FORMAT_XBGR8888:
       return ADRENO_PIXELFORMAT_R8G8B8X8;
+    case GBM_FORMAT_ABGR8888:
+      return ADRENO_PIXELFORMAT_R8G8B8A8;
+    case GBM_FORMAT_ABGR2101010:
+      return ADRENO_PIXELFORMAT_R10G10B10A2_UNORM;
     case GBM_FORMAT_RGB565:
       return ADRENO_PIXELFORMAT_B5G6R5;
     case GBM_FORMAT_BGR565:
@@ -179,7 +181,7 @@ ADRENOPIXELFORMAT adreno_mem_info::get_gpu_pxl_fmt(unsigned int gbm_format) {
     case GBM_FORMAT_YCbCr_420_SP_VENUS:
     case GBM_FORMAT_YCbCr_420_SP_VENUS_UBWC:
     case GBM_FORMAT_NV12:
-      return ADRENO_PIXELFORMAT_NV12_EXT;
+      return ADRENO_PIXELFORMAT_NV12;
     case GBM_FORMAT_YCbCr_420_TP10_UBWC:
       return ADRENO_PIXELFORMAT_TP10;
     case GBM_FORMAT_YCbCr_420_P010_UBWC:

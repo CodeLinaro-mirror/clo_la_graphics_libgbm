@@ -67,6 +67,8 @@ extern "C" {
 
 #define GBM_METADATA_GET_COLOR_METADATA       0x00000100 /*Param type to query Color Metadata*/
 
+#define GBM_METADATA_GET_UBWC_BUF_STAT        0x00000200 /*Param type to query UBWC buffer status*/
+
 /**
  *  These are the parameter types to be used by the clients to set metadata info from gbm backend
  *
@@ -472,6 +474,7 @@ struct meta_data_t {
    uint32_t color_space;        /* color space specfics */
    uint32_t map_secure_buffer;  /* Flag to represent SecureBuffer being used for GPU*/
    int      is_buffer_secure;   /* Flag to query if buffer is secure*/
+   int      is_buffer_ubwc;     /* Flag to query if buffer is UBWC allocated */
    int      igc;                /* IGC value*/
    float    refresh_rate;       /* video referesh rate*/
    ColorMetaData color_info; /* Color Aspects + HDR info */
