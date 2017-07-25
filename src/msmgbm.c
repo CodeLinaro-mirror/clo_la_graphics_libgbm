@@ -1163,7 +1163,7 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     gbmbo->bo_write        = msmgbm_bo_write;
     msm_gbmbo->device      = msm_dev;
     msm_gbmbo->current_state   =  GBM_BO_STATE_FREE;
-    gbmbo->metadata_handle.u32 = NULL;
+    gbmbo->metadata_handle.u32 = mtdadta_gemimport_req.handle;
     msm_gbmbo->size            = size;
     msm_gbmbo->magic           = QCMAGIC;
     msm_gbmbo->import_flg      = 1;
