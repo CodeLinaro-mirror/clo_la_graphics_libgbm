@@ -969,7 +969,7 @@ static int test_vns_alloc_free()
             for(j=0;j<(buf_lyt.num_planes);j++){
                 printf("plane[%d].h_increment=%d\n",j,buf_lyt.planes[j].h_increment);
                 printf("plane[%d].v_increment=%d\n",j,buf_lyt.planes[j].v_increment);
-                printf("plane[%d].start_addr=%p\n",j,buf_lyt.planes[j].top_left);
+                printf("plane[%d].offset=%p\n",j,buf_lyt.planes[j].offset);
             }
         }
         else{
@@ -983,7 +983,7 @@ static int test_vns_alloc_free()
             for(j=0;j<(buf_lyt.num_planes);j++){
                 printf("plane[%d].h_increment=%d\n",j,buf_lyt.planes[j].h_increment);
                 printf("plane[%d].v_increment=%d\n",j,buf_lyt.planes[j].v_increment);
-                printf("plane[%d].start_addr=%p\n",j,buf_lyt.planes[j].top_left);
+                printf("plane[%d].offset=%p\n",j,buf_lyt.planes[j].offset);
             }
         }
         else{
