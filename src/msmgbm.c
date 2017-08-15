@@ -1406,7 +1406,6 @@ msmgbm_surface_create(struct gbm_device *gbm,
     struct msmgbm_surface*msm_gbmsurf = NULL;
 #ifdef ALLOCATE_SURFACE_BO_AT_CREATION
     int index;
-    int usage = GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING;
 #endif
 
     if(msm_dev == NULL){
@@ -1430,6 +1429,7 @@ msmgbm_surface_create(struct gbm_device *gbm,
     gsurf->format = format;
     gsurf->height = height;
     gsurf->width = width;
+    gsurf->flags = flags;
     gsurf->surface_destroy = msmgbm_surface_destroy;
     gsurf->surface_has_free_buffers =  msmgbm_surface_has_free_buffers;
     gsurf->surface_release_buffer = msmgbm_surface_release_buffer;
@@ -1440,7 +1440,7 @@ msmgbm_surface_create(struct gbm_device *gbm,
 
 #ifdef ALLOCATE_SURFACE_BO_AT_CREATION
     for(index =0; index < NUM_BACK_BUFFERS; index++) {
-       msm_gbmsurf->bo[index] = to_msmgbm_bo(msmgbm_bo_create( gbm, width, height, format, usage));
+       msm_gbmsurf->bo[index] = to_msmgbm_bo(msmgbm_bo_create(gbm, width, height, format, flags));
        if(msm_gbmsurf->bo[index] == NULL){
            LOG(LOG_ERR," Unable to create Surface BO %d\n", index);
            free_surface_bo(msm_gbmsurf, index);
@@ -1448,6 +1448,7 @@ msmgbm_surface_create(struct gbm_device *gbm,
        }
     }
 #endif
+
     return gsurf;
 }
 
@@ -2244,6 +2245,16 @@ int msmgbm_perform(int operation, ... )
                 qry_aligned_wdth_hght(&bufdesc, align_wdth, align_hght);
 
                 *size = qry_size(&bufdesc, *align_wdth, *align_hght);
+
+                res = GBM_ERROR_NONE;
+            }
+            break;
+        case GBM_PERFORM_GET_SURFACE_UBWC_STATUS:
+            {
+                struct gbm_surface *gbm_surf = va_arg(args, struct gbm_surface *);
+                int *ubwc_status = va_arg(args,int *);
+
+                *ubwc_status =  is_ubwc_enabled(gbm_surf->format, gbm_surf->flags, gbm_surf->flags);
 
                 res = GBM_ERROR_NONE;
             }

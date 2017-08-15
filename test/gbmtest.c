@@ -890,6 +890,7 @@ static int test_get_ubwc_status()
     int ubwc_status;
     bool ubwc_test_status = true;
     void *prm;
+
     static const struct gbm_image_format_list gbm_format_test[] =
            {
              {"GBM_FORMAT_XBGR8888", GBM_FORMAT_XBGR8888, "GBM_BO_USAGE_UBWC_ALIGNED_QTI",
@@ -966,16 +967,17 @@ static int test_get_ubwc_status()
                                                  gbm_format_test[j].gbm_usage_flag_str,
                                                  expected_result, test_result);
          if(ret==GBM_ERROR_NONE) {
-           printf("UBWC status for allocated BO for %s is: %d \n",
-                          gbm_format_test[j].gbm_format_str, ubwc_status);
-           if (0 != strcmp(test_result, expected_result))
-	       ubwc_test_status = false;
-           if(ubwc_status) {
-             printf("Allocated GBM BO format is UWBC for %s\n", gbm_format_test[j].gbm_format_str);
-           }
-           else {
-             printf("Allocated GBM BO format is not UBWC for %s\n", gbm_format_test[j].gbm_format_str);
-           }
+             printf("UBWC status for allocated BO for %s is: %d \n",
+                            gbm_format_test[j].gbm_format_str, ubwc_status);
+             if (0 != strcmp(test_result, expected_result))
+                 ubwc_test_status = false;
+
+             if(ubwc_status) {
+               printf("Allocated GBM BO format is UWBC for %s\n", gbm_format_test[j].gbm_format_str);
+             }
+             else {
+               printf("Allocated GBM BO format is not UBWC for %s\n", gbm_format_test[j].gbm_format_str);
+             }
          } else {
              printf("UBWC test for %s has failed.\n", gbm_format_test[j].gbm_format_str);
              ubwc_test_status = false;
@@ -983,6 +985,7 @@ static int test_get_ubwc_status()
 
          gbm_bo_destroy(gb_bo);
     }
+
     sprintf(buf, "%s\nOVERALL TEST RESULT: %s\n\n", buf, ubwc_test_status? success: failure);
     sprintf(buf, "%s=============================================================================\n", buf);
     sprintf(buf, "%s \0", buf);
@@ -1224,6 +1227,115 @@ fail_end:
         return 0;
 
 }
+
+/*
+ * Tests surface perform UBWC status operation
+ */
+static int test_surface_ubwc_status()
+{
+  int j;
+  int num_tests = 0;
+  char *test_result_buf, *buf;
+  char expected_result[10], test_result[10];
+  char *failure = "FAIL";
+  char *success = "PASS";
+  int ret;
+  int ubwc_status;
+  bool ubwc_test_status = true;
+  struct gbm_surface* gbm_surf=NULL;
+
+  static const struct gbm_image_format_list gbm_format_test[] =
+         {
+           {"GBM_FORMAT_XBGR8888", GBM_FORMAT_XBGR8888, "GBM_BO_USAGE_UBWC_ALIGNED_QTI",
+                                                        GBM_BO_USAGE_UBWC_ALIGNED_QTI, 1},
+           {"GBM_FORMAT_XBGR8888", GBM_FORMAT_XBGR8888, "GBM_BO_USAGE_HW_RENDERING_QTI",
+                                                        GBM_BO_USAGE_HW_RENDERING_QTI, 0},
+           {"GBM_FORMAT_XBGR8888", GBM_FORMAT_XBGR8888, "GBM_BO_USE_RENDERING         ",
+                                                                 GBM_BO_USE_RENDERING, 0},
+           {"GBM_FORMAT_XBGR8888", GBM_FORMAT_XBGR8888, "GBM_BO_USE_WRITE             ",
+                                                                     GBM_BO_USE_WRITE, 0},
+
+           {"GBM_FORMAT_ABGR8888", GBM_FORMAT_ABGR8888, "GBM_BO_USAGE_UBWC_ALIGNED_QTI",
+                                                        GBM_BO_USAGE_UBWC_ALIGNED_QTI, 1},
+           {"GBM_FORMAT_ABGR8888", GBM_FORMAT_ABGR8888, "GBM_BO_USAGE_HW_RENDERING_QTI",
+                                                        GBM_BO_USAGE_HW_RENDERING_QTI, 0},
+           {"GBM_FORMAT_ABGR8888", GBM_FORMAT_ABGR8888, "GBM_BO_USE_RENDERING         ",
+                                                                 GBM_BO_USE_RENDERING, 0},
+           {"GBM_FORMAT_ABGR8888", GBM_FORMAT_ABGR8888, "GBM_BO_USE_WRITE             ",
+                                                                     GBM_BO_USE_WRITE, 0},
+
+           {"GBM_FORMAT_BGR565", GBM_FORMAT_BGR565, "GBM_BO_USAGE_UBWC_ALIGNED_QTI",
+                                                        GBM_BO_USAGE_UBWC_ALIGNED_QTI, 1},
+           {"GBM_FORMAT_BGR565", GBM_FORMAT_BGR565, "GBM_BO_USAGE_HW_RENDERING_QTI",
+                                                        GBM_BO_USAGE_HW_RENDERING_QTI, 0},
+           {"GBM_FORMAT_BGR565", GBM_FORMAT_BGR565, "GBM_BO_USE_RENDERING         ",
+                                                                 GBM_BO_USE_RENDERING, 0},
+           {"GBM_FORMAT_BGR565", GBM_FORMAT_BGR565, "GBM_BO_USE_WRITE             ",
+                                                                     GBM_BO_USE_WRITE, 0},
+
+           {"GBM_FORMAT_ABGR2101010", GBM_FORMAT_ABGR2101010,
+                       "GBM_BO_USAGE_UBWC_ALIGNED_QTI", GBM_BO_USAGE_UBWC_ALIGNED_QTI, 1},
+           {"GBM_FORMAT_ABGR2101010", GBM_FORMAT_ABGR2101010,
+                       "GBM_BO_USAGE_HW_RENDERING_QTI", GBM_BO_USAGE_HW_RENDERING_QTI, 0},
+           {"GBM_FORMAT_ABGR2101010", GBM_FORMAT_ABGR2101010,
+                       "GBM_BO_USE_RENDERING         ", GBM_BO_USE_RENDERING, 0},
+           {"GBM_FORMAT_ABGR2101010", GBM_FORMAT_ABGR2101010,
+                       "GBM_BO_USE_WRITE             ", GBM_BO_USE_WRITE, 0},
+
+           {"GBM_FORMAT_NONE", -1, "GBM_BO_NONE", -1, 0},
+         };
+
+  /* count of testcases */
+  unsigned int height = 1024, width = 1024;
+
+  for (j = 0; 0 != strcmp(gbm_format_test[j].gbm_format_str, "GBM_FORMAT_NONE"); j++)
+      num_tests++;
+
+  test_result_buf = buf = (char *) malloc(num_tests * (sizeof(struct gbm_image_format_list) + 5));
+  memset(buf, '\0', (num_tests * (sizeof(struct gbm_image_format_list) + 5)));
+
+  sprintf(buf, "%stest_surface_ubwc_status results:\n", buf);
+  sprintf(buf, "%s========================================================================\n", buf);
+  sprintf(buf, "%sGBM Surface Format\t\tUsage Flag\t\tExpected Result\tTestResult\n", buf);
+
+  for (j = 0; j < num_tests; j++) {
+
+       gbm_surf = gbm_surface_create(gbm, width, height, gbm_format_test[j].gbm_format,
+                                     gbm_format_test[j].gbm_usage_flag);
+
+       strcpy(expected_result, (gbm_format_test[j].expected_test_result? success: failure));
+
+       ret = gbm_perform(GBM_PERFORM_GET_SURFACE_UBWC_STATUS, gbm_surf, &ubwc_status);
+
+       strcpy(test_result, ubwc_status? success: failure);
+
+       sprintf(buf, "%s%s\t%s\t%s\t\t%s\n", buf, gbm_format_test[j].gbm_format_str,
+                                               gbm_format_test[j].gbm_usage_flag_str,
+                                               expected_result, test_result);
+       if (ret == GBM_ERROR_NONE) {
+           printf("UBWC status for Surface[%s]: %d \n", gbm_format_test[j].gbm_format_str,
+                                                        ubwc_status);
+
+           if (0 != strcmp(test_result, expected_result))
+               ubwc_test_status = false;
+       } else {
+           printf("UBWC test for %s has failed.\n", gbm_format_test[j].gbm_format_str);
+           ubwc_test_status = false;
+       }
+
+       gbm_surface_destroy(gbm_surf);
+  }
+
+  sprintf(buf, "%s\nOVERALL TEST RESULT: %s\n\n", buf, ubwc_test_status? success: failure);
+  sprintf(buf, "%s========================================================================\n", buf);
+  sprintf(buf, "%s \0", buf);
+  printf("%s", test_result_buf);
+  free(test_result_buf);
+
+  return (ubwc_test_status? 1:0);
+
+}
+
 
 /*
  * Tests that we can allocate different buffer dimensions.
@@ -1708,6 +1820,7 @@ int main(int argc, char *argv[])
         printf("15 Test Metadata fd\n");
         printf("16 Test Get aligned width and height\n");
         printf("17 Test Get UBWC status\n");
+        printf("18 Test UBWC status on Surface\n");
         return 0;
     }
 
@@ -1784,6 +1897,11 @@ int main(int argc, char *argv[])
             result &= test_get_ubwc_status();
             result &= test_destroy();
         break;
+        case 18:
+            result &= test_init();
+            result &= test_surface_ubwc_status();
+            result &= test_destroy();
+            break;
         default:
             printf("Please Enter Test No:\n");
             printf("1 for Create/Destroy GBM device\n");
@@ -1803,6 +1921,7 @@ int main(int argc, char *argv[])
             printf("15 Test Metadata fd\n");
             printf("16 Test Get aligned width and height\n");
             printf("17 Test Get UBWC status\n");
+            printf("18 Test UBWC status on Surface\n");
             return 0;
             break;
     }

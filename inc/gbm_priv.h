@@ -195,6 +195,9 @@ extern "C" {
 #define GBM_PERFORM_GET_BUFFER_SIZE_DIMENSIONS    0x32 /* Query Buffer size and dimenstions
                                                           (aligned width, aligned height and size)*/
 
+#define GBM_PERFORM_GET_SURFACE_UBWC_STATUS         0x33 /* Query if the Surface BO Allocation was
+                                                            with UBWC enabled hardware */
+
 /**
  * Error representation for GBM  API's
  *
