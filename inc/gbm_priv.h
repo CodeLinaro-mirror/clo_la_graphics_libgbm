@@ -198,6 +198,11 @@ extern "C" {
 #define GBM_PERFORM_GET_SURFACE_UBWC_STATUS         0x33 /* Query if the Surface BO Allocation was
                                                             with UBWC enabled hardware */
 
+#define GBM_PERFORM_GET_WL_RESOURCE_FROM_GBM_BUF_INFO    0x34 /* Get wl_resource from gbm_buf_info*/
+
+#define GBM_PERFORM_GET_GBM_BUF_INFO_FROM_WL_RESOURCE    0x35 /* Retrieve gbm_buf_info from
+                                                                 wl_resource */
+
 /**
  * Error representation for GBM  API's
  *

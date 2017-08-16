@@ -1336,6 +1336,76 @@ static int test_surface_ubwc_status()
 
 }
 
+/*
+ * Tests to validate gbm buf info from wl resource
+ */
+static int test_validate_gbmbuf_wlresource()
+{
+    struct wl_resource resource;
+    struct gbm_buf_info buffer_info, validate_buffer_info;
+    struct gbm_bo *bo;
+    unsigned int res = 0;
+    unsigned int gbm_ret;
+
+    bo = gbm_bo_create(gbm, 1024, 1024, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING);
+
+    buffer_info.width = bo->width;
+    buffer_info.height = bo->height;
+    buffer_info.format = bo->format;
+    buffer_info.fd = bo->ion_fd;
+    buffer_info.metadata_fd = bo->ion_metadata_fd;
+
+    gbm_ret = gbm_perform(GBM_PERFORM_GET_GBM_BUF_INFO_FROM_WL_RESOURCE, &resource, &validate_buffer_info);
+
+    if (gbm_ret == GBM_ERROR_NONE) {
+        printf("validate_buffer_info.fd: %d \n", validate_buffer_info.fd);
+        printf("validate_buffer_info.metadata_fd: %d \n", validate_buffer_info.metadata_fd);
+        printf("validate_buffer_info.width: %d \n", validate_buffer_info.width);
+        printf("validate_buffer_info.height: %d \n", validate_buffer_info.height);
+        printf("validate_buffer_info.format: 0x%x \n", validate_buffer_info.format);
+        printf("test_validate_gbmbuf_wlresource: Test passed \n");
+
+        if (buffer_info.fd != validate_buffer_info.fd ||
+            buffer_info.metadata_fd != validate_buffer_info.metadata_fd ||
+            buffer_info.width != validate_buffer_info.width ||
+            buffer_info.height != validate_buffer_info.height ||
+            buffer_info.format != validate_buffer_info.format) {
+          printf("test_validate_gbmbuf_wlresource: Validation of gbm buf info failed \n");
+        } else {
+            res = 1;
+        }
+    } else {
+        printf("test_validate_gbmbuf_wlresource: Test failed \n");
+    }
+
+    gbm_ret = gbm_perform(GBM_PERFORM_GET_WL_RESOURCE_FROM_GBM_BUF_INFO, &buffer_info, &resource);
+
+    gbm_ret = gbm_perform(GBM_PERFORM_GET_GBM_BUF_INFO_FROM_WL_RESOURCE, &resource, &validate_buffer_info);
+
+    if (gbm_ret == GBM_ERROR_NONE) {
+        printf("validate_buffer_info.fd: %d \n", validate_buffer_info.fd);
+        printf("validate_buffer_info.metadata_fd: %d \n", validate_buffer_info.metadata_fd);
+        printf("validate_buffer_info.width: %d \n", validate_buffer_info.width);
+        printf("validate_buffer_info.height: %d \n", validate_buffer_info.height);
+        printf("validate_buffer_info.format: 0x%x \n", validate_buffer_info.format);
+        printf("test_validate_gbmbuf_wlresource: Test passed \n");
+
+        if (buffer_info.fd != validate_buffer_info.fd ||
+            buffer_info.metadata_fd != validate_buffer_info.metadata_fd ||
+            buffer_info.width != validate_buffer_info.width ||
+            buffer_info.height != validate_buffer_info.height ||
+            buffer_info.format != validate_buffer_info.format) {
+          printf("test_validate_gbmbuf_wlresource: Validation of gbm buf info failed \n");
+        } else {
+            res = 1;
+        }
+    } else {
+        printf("test_validate_gbmbuf_wlresource: Test failed \n");
+    }
+    gbm_bo_destroy(bo);
+
+    return res;
+}
 
 /*
  * Tests that we can allocate different buffer dimensions.
@@ -1821,6 +1891,7 @@ int main(int argc, char *argv[])
         printf("16 Test Get aligned width and height\n");
         printf("17 Test Get UBWC status\n");
         printf("18 Test UBWC status on Surface\n");
+        printf("19 Validate gbm_buf_info from wl_resource\n");
         return 0;
     }
 
@@ -1902,6 +1973,11 @@ int main(int argc, char *argv[])
             result &= test_surface_ubwc_status();
             result &= test_destroy();
             break;
+        case 19:
+            result &= test_init();
+            result &= test_validate_gbmbuf_wlresource();
+            result &= test_destroy();
+            break;
         default:
             printf("Please Enter Test No:\n");
             printf("1 for Create/Destroy GBM device\n");
@@ -1922,6 +1998,7 @@ int main(int argc, char *argv[])
             printf("16 Test Get aligned width and height\n");
             printf("17 Test Get UBWC status\n");
             printf("18 Test UBWC status on Surface\n");
+            printf("19 Validate gbm_buf_info from wl_resource\n");
             return 0;
             break;
     }

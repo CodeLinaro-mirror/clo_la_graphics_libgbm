@@ -2265,6 +2265,45 @@ int msmgbm_perform(int operation, ... )
                 void **rgb_data = va_arg(args, void **);
                 res = msmgbm_get_rgb_data_address(gbo, rgb_data);
             }
+			break;
+        case GBM_PERFORM_GET_WL_RESOURCE_FROM_GBM_BUF_INFO:
+            {
+                struct gbm_buf_info *buffer_info = va_arg(args, struct gbm_buf_info *);
+                struct wl_resource *resource = va_arg(args, struct wl_resource *);
+                struct gbm_buf_resource *buf_resource;
+
+                buf_resource = (struct gbm_buf_resource *)calloc(1, sizeof(struct gbm_buf_resource));
+                buf_resource->buffer_info = buffer_info;
+                buf_resource->magic = 0x1;
+                wl_resource_set_user_data(resource, (void *)buf_resource);
+
+                res = GBM_ERROR_NONE;
+            }
+            break;
+        case GBM_PERFORM_GET_GBM_BUF_INFO_FROM_WL_RESOURCE:
+            {
+                struct wl_resource *resource = va_arg(args, struct wl_resource *);
+                struct gbm_buf_info *buffer_info = va_arg(args, struct gbm_buf_info *);
+                struct gbm_buf_resource *buf_resource;
+
+                if (resource != NULL) {
+                    buf_resource = wl_resource_get_user_data(resource);
+                    if (buf_resource == NULL) {
+                        LOG(LOG_ERR,"INVALID buffer_info\n");
+                        res = GBM_ERROR_UNDEFINED;
+                    } else if (buf_resource->magic != 0x1) {
+                      LOG(LOG_ERR,"INVALID buffer_info\n");
+                      res = GBM_ERROR_BAD_HANDLE;
+                    } else {
+                        buffer_info->fd = buf_resource->buffer_info->fd;
+                        buffer_info->metadata_fd = buf_resource->buffer_info->metadata_fd;
+                        buffer_info->width = buf_resource->buffer_info->width;
+                        buffer_info->height = buf_resource->buffer_info->height;
+                        buffer_info->format = buf_resource->buffer_info->format;
+                        res = GBM_ERROR_NONE;
+                    }
+                }
+            }
             break;
          default:
                 LOG(LOG_INFO,"PERFORM Operation not supported\n");

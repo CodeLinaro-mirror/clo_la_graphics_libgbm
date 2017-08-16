@@ -148,6 +148,10 @@ struct gbm_bufdesc {
     uint32_t Usage;
 };
 
+struct gbm_buf_resource {
+  struct gbm_buf_info *buffer_info;
+  uint32_t magic;
+};
 
 /*
 * Function prototypes of all supported API's by backend
