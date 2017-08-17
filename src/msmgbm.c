@@ -2421,9 +2421,9 @@ void get_yuv_sp_plane_info(int width, int height, int bpp,
 
     buf_lyt->num_planes = DUAL_PLANES;
 
-    buf_lyt->planes[0].offset = 0;
-    buf_lyt->planes[1].offset = ystride * height;
-    buf_lyt->planes[2].offset = ystride * height + 1;
+    buf_lyt->planes[0].top_left = buf_lyt->planes[0].offset = 0;
+    buf_lyt->planes[1].top_left = buf_lyt->planes[1].offset = ystride * height;
+    buf_lyt->planes[2].top_left = buf_lyt->planes[2].offset = ystride * height + 1;
     buf_lyt->planes[0].v_increment = ystride; //stride     in bytes
     buf_lyt->planes[1].v_increment = cstride;
     buf_lyt->planes[2].v_increment = cstride;
@@ -2458,9 +2458,9 @@ void get_yuv_ubwc_sp_plane_info(int width, int height,
 
    buf_lyt->num_planes = DUAL_PLANES;
 
-   buf_lyt->planes[0].offset = y_meta_size;
-   buf_lyt->planes[1].offset = y_meta_size + y_size + c_meta_size;
-   buf_lyt->planes[2].offset = y_meta_size + y_size + c_meta_size + 1;
+   buf_lyt->planes[0].top_left = buf_lyt->planes[0].offset = y_meta_size;
+   buf_lyt->planes[1].top_left = buf_lyt->planes[1].offset = y_meta_size + y_size + c_meta_size;
+   buf_lyt->planes[2].top_left = buf_lyt->planes[2].offset = y_meta_size + y_size + c_meta_size + 1;
    buf_lyt->planes[0].v_increment = y_stride;
    buf_lyt->planes[1].v_increment = VENUS_UV_STRIDE(color_format, width);
 }
@@ -2586,7 +2586,7 @@ int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
         buf_lyt->num_planes = 1;
         buf_lyt->planes[0].aligned_width = gbo->aligned_width;
         buf_lyt->planes[0].aligned_height = gbo->aligned_height;
-        buf_lyt->planes[0].offset = 0;
+        buf_lyt->planes[0].top_left = buf_lyt->planes[0].offset = 0;
         buf_lyt->planes[0].bits_per_component = Bpp;
         buf_lyt->planes[0].v_increment = ((gbo->aligned_width)*Bpp); //stride
     }

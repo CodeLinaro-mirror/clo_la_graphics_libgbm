@@ -398,6 +398,10 @@ extern "C" {
  *
  */
 typedef struct generic_plane {
+    uint32_t *top_left;         /* pointer to the first byte of the top-left
+                                   pixel of the plane. */
+                                /* NOTE: For secured buffers this pointer is
+                                   NULL */
     uint32_t offset;            /* offset to the first byte of the top-left
                                    pixel of the plane */
     int32_t component_id;       /* ID to represent  */
