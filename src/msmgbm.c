@@ -2411,7 +2411,7 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
 }
 
 
-void get_yuv_sp_plane_info(uint32_t base, int width, int height, int bpp,
+void get_yuv_sp_plane_info(int width, int height, int bpp,
                        generic_buf_layout_t *buf_lyt)
 {
     unsigned int ystride, cstride;
@@ -2421,9 +2421,9 @@ void get_yuv_sp_plane_info(uint32_t base, int width, int height, int bpp,
 
     buf_lyt->num_planes = DUAL_PLANES;
 
-    buf_lyt->planes[0].top_left = (uint32_t *)base; //base address
-    buf_lyt->planes[1].top_left = (uint32_t *)base ? (base + ystride * height): NULL;
-    buf_lyt->planes[2].top_left = (uint32_t *)base ? (base + ystride * height + 1): NULL;
+    buf_lyt->planes[0].top_left = buf_lyt->planes[0].offset = 0;
+    buf_lyt->planes[1].top_left = buf_lyt->planes[1].offset = ystride * height;
+    buf_lyt->planes[2].top_left = buf_lyt->planes[2].offset = ystride * height + 1;
     buf_lyt->planes[0].v_increment = ystride; //stride     in bytes
     buf_lyt->planes[1].v_increment = cstride;
     buf_lyt->planes[2].v_increment = cstride;
@@ -2434,7 +2434,7 @@ void get_yuv_sp_plane_info(uint32_t base, int width, int height, int bpp,
 }
 
 
-void get_yuv_ubwc_sp_plane_info(uint64_t base, int width, int height,
+void get_yuv_ubwc_sp_plane_info(int width, int height,
                           int color_format, generic_buf_layout_t *buf_lyt)
 {
    // UBWC buffer has these 4 planes in the following sequence:
@@ -2458,10 +2458,9 @@ void get_yuv_ubwc_sp_plane_info(uint64_t base, int width, int height,
 
    buf_lyt->num_planes = DUAL_PLANES;
 
-   buf_lyt->planes[0].top_left = (void*)(base + y_meta_size);
-   buf_lyt->planes[1].top_left = (void*)(base + y_meta_size + y_size + c_meta_size);
-   buf_lyt->planes[2].top_left = (void*)(base + y_meta_size + y_size +
-                       c_meta_size + 1);
+   buf_lyt->planes[0].top_left = buf_lyt->planes[0].offset = y_meta_size;
+   buf_lyt->planes[1].top_left = buf_lyt->planes[1].offset = y_meta_size + y_size + c_meta_size;
+   buf_lyt->planes[2].top_left = buf_lyt->planes[2].offset = y_meta_size + y_size + c_meta_size + 1;
    buf_lyt->planes[0].v_increment = y_stride;
    buf_lyt->planes[1].v_increment = VENUS_UV_STRIDE(color_format, width);
 }
@@ -2470,45 +2469,10 @@ void get_yuv_ubwc_sp_plane_info(uint64_t base, int width, int height,
 
 int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
-    void *base = NULL;
     int res = GBM_ERROR_NONE;
-    unsigned int ystride, cstride;
-    bool sec_buf_stat = 0;
-    int map_flg = 0;
-
 
     if(!msm_gbm_bo || !buf_lyt)
         return GBM_ERROR_BAD_HANDLE;
-
-    res = msmgbm_get_metadata(gbo, GBM_METADATA_GET_SECURE_BUF_STAT, (void *)&sec_buf_stat);
-    if(res != GBM_ERROR_NONE)
-    {
-        LOG(LOG_ERR,"Could not retreive the security status of the BO\n");
-        return res;
-    }
-
-    // TODO(user):The mapped cpuaddress for both the BO and Metadata
-    // should be pushed onto the hash map table, so that the same could be
-    // retrieved when required. This would help in reducing the
-    // the map system calls on a per process.
-
-    //Map only if it is a non-secure buffer
-    if(sec_buf_stat != true)
-    {
-        //If already mapped to the current process, then will use the same
-        base = msm_gbm_bo->cpuaddr;
-        if(!base)
-        {
-            base = mmap(NULL, gbo->size, PROT_READ|PROT_WRITE, MAP_SHARED, gbo->ion_fd, 0);
-            if (base == MAP_FAILED) {
-                LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
-                return GBM_ERROR_BAD_HANDLE;
-            }
-        }
-    }
-    else
-        LOG(LOG_INFO,"It is a secure BO and hence mapping"
-                      " is not possible, base pointer set to NULL\n");
 
      switch(gbo->format){
        //Semiplanar
@@ -2518,15 +2482,15 @@ int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
         case GBM_FORMAT_YCbCr_420_SP_VENUS:
         case GBM_FORMAT_NV12:
         case GBM_FORMAT_NV12_ENCODEABLE: //Same as YCbCr_420_SP_VENUS
-             get_yuv_sp_plane_info(base, gbo->aligned_width, gbo->aligned_height,
+             get_yuv_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                    YUV_420_SP_BPP, buf_lyt);
              break;
         case GBM_FORMAT_YCbCr_420_TP10_UBWC:
-             get_yuv_ubwc_sp_plane_info(base, gbo->aligned_width, gbo->aligned_height,
+             get_yuv_ubwc_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                         COLOR_FMT_NV12_BPP10_UBWC, buf_lyt);
              break;
         case GBM_FORMAT_YCbCr_420_P010_UBWC:
-             get_yuv_ubwc_sp_plane_info(base, gbo->aligned_width, gbo->aligned_height,
+             get_yuv_ubwc_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                         COLOR_FMT_P010_UBWC, buf_lyt);
              break;
      }
@@ -2596,12 +2560,8 @@ void msmsgbm_default_init_hdr_color_info_mdata(ColorMetaData * color_mdata)
 int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
 {
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
-    void *base = NULL;
     int res = GBM_ERROR_NONE;
     int Bpp;
-    bool sec_buf_stat = 0;
-    unsigned int ystride, cstride;
-
 
     if(!gbo || !buf_lyt)
         return GBM_ERROR_BAD_HANDLE;
@@ -2619,32 +2579,6 @@ int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
         return NULL;
     }
 
-    res = msmgbm_get_metadata(gbo, GBM_METADATA_GET_SECURE_BUF_STAT, (void *)&sec_buf_stat);
-    if(res != GBM_ERROR_NONE)
-    {
-        LOG(LOG_ERR,"Could not retreive the security status of the BO\n");
-        return res;
-    }
-
-    //Map only if it is a non-secure buffer
-    if(sec_buf_stat != true)
-    {
-        //If already mapped to the current process, then will use the same
-        base = msm_gbm_bo->cpuaddr;
-        if(!base)
-        {
-            base = mmap(NULL, gbo->size, PROT_READ|PROT_WRITE, MAP_SHARED, gbo->ion_fd, 0);
-            if (base == MAP_FAILED) {
-                LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
-                return GBM_ERROR_BAD_HANDLE;
-            }
-        }
-    }
-    else
-        LOG(LOG_INFO,"It is a secure BO and hence mapping"
-                      " is not possible, base pointer set to NULL\n");
-
-
     buf_lyt->pixel_format = gbo->format;
 
     if(is_format_rgb(gbo->format))
@@ -2652,7 +2586,7 @@ int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
         buf_lyt->num_planes = 1;
         buf_lyt->planes[0].aligned_width = gbo->aligned_width;
         buf_lyt->planes[0].aligned_height = gbo->aligned_height;
-        buf_lyt->planes[0].top_left = base;
+        buf_lyt->planes[0].top_left = buf_lyt->planes[0].offset = 0;
         buf_lyt->planes[0].bits_per_component = Bpp;
         buf_lyt->planes[0].v_increment = ((gbo->aligned_width)*Bpp); //stride
     }
@@ -2666,15 +2600,15 @@ int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
             case GBM_FORMAT_YCbCr_420_SP_VENUS:
             case GBM_FORMAT_NV12:
             case GBM_FORMAT_NV12_ENCODEABLE: //Same as YCbCr_420_SP_VENUS
-                 get_yuv_sp_plane_info(base, gbo->aligned_width, gbo->aligned_height,
+                 get_yuv_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                        YUV_420_SP_BPP, buf_lyt);
                  break;
             case GBM_FORMAT_YCbCr_420_TP10_UBWC:
-                 get_yuv_ubwc_sp_plane_info(base, gbo->aligned_width, gbo->aligned_height,
+                 get_yuv_ubwc_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                             COLOR_FMT_NV12_BPP10_UBWC, buf_lyt);
                  break;
             case GBM_FORMAT_YCbCr_420_P010_UBWC:
-                 get_yuv_ubwc_sp_plane_info(base, gbo->aligned_width, gbo->aligned_height,
+                 get_yuv_ubwc_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                             COLOR_FMT_P010_UBWC, buf_lyt);
                  break;
         }
