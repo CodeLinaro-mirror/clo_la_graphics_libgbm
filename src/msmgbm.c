@@ -2668,7 +2668,7 @@ int msmgbm_bo_dump(struct gbm_bo * gbo)
     get_time_in_usec(&time_usec);
 
     //sprintf(tmp_str, "%d", count++);
-    sprintf(tmp_str, "_%d_%d_%d_%d_%lld",ion_fd,width,height,format,time_usec);
+    sprintf(tmp_str, "__%d_%d_%d_%d_%d_%lld", getpid(),ion_fd,width,height,format,time_usec);
     strcat(file_nme,tmp_str);
     strcat(file_nme,".dat");
 
