@@ -2259,12 +2259,50 @@ int msmgbm_perform(int operation, ... )
                 res = GBM_ERROR_NONE;
             }
             break;
+        case GBM_PERFORM_GET_RGB_DATA_ADDRESS:
+            {
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                void **rgb_data = va_arg(args, void **);
+                res = msmgbm_get_rgb_data_address(gbo, rgb_data);
+            }
+            break;
          default:
                 LOG(LOG_INFO,"PERFORM Operation not supported\n");
             break;
     }
     va_end(args);
     return res;
+}
+
+int msmgbm_get_rgb_data_address(struct gbm_bo *gbo, void **rgb_data) {
+    int ret = GBM_ERROR_NONE;
+    int ubwc_status = 0;
+    int Bpp; //Bytes per pixel
+    int metaBuffer_size;
+
+    // This api is for RGB* formats
+    if (!is_valid_uncmprsd_rgb_format(gbo->format)) {
+      return GBM_ERROR_BAD_VALUE;
+    }
+
+    // Query whether BO is UBWC allocated
+    msmgbm_get_metadata(gbo, GBM_METADATA_GET_UBWC_BUF_STAT, &ubwc_status);
+
+    if (!ubwc_status) {
+      // BO is Linearly allocated. Return cpu_address
+      *rgb_data = msmgbm_bo_cpu_map(gbo);
+    } else {
+      // BO is UBWC allocated
+      // Compute bytes per pixel
+      Bpp = get_bpp_for_uncmprsd_rgb_format(gbo->format);
+
+      // Compute meta size
+      metaBuffer_size = get_rgb_ubwc_metabuffer_size(gbo->aligned_width, gbo->aligned_height, Bpp);
+
+      *rgb_data = (void *) (msmgbm_bo_cpu_map(gbo) + metaBuffer_size);
+    }
+
+    return ret;
 }
 
 int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {

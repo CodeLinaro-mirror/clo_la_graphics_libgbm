@@ -399,6 +399,13 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param);
   */
 int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param);
 
+/** Get RGB Data Address for a given gbm buffer object
+  *
+  * \Returns GBM_ERROR values
+  *
+  */
+int msmgbm_get_rgb_data_address(struct gbm_bo *gbo, void **rgb_data);
+
 #ifdef __cplusplus
 }
 #endif

@@ -72,6 +72,33 @@ bool is_valid_ubwc_format( int format) {
    return platform_wrap_->is_valid_ubwc_fmt(format);
 }
 
+
+/**
+ * Function to check whether the format is uncompressed RGB or not from the platform wrapper
+ * @params    gbm format
+ * @return    boolean 0 (compressed RGB format)
+ *                    1 (uncompressed RGB format)
+ *
+ */
+bool is_valid_uncmprsd_rgb_format( int format) {
+   return platform_wrap_->is_valid_uncmprsd_rgb_fmt(format);
+}
+
+/**
+ * Function to return bytes per pixel for a given uncompressed RGB format
+ * @params    uncompressed RGB gbm format
+ * @return    bytes per pixel
+ *
+ */
+uint32_t get_bpp_for_uncmprsd_rgb_format(int format) {
+   return platform_wrap_->get_bpp_for_uncmprsd_rgb_fmt(format);
+}
+
+
+uint32_t get_rgb_ubwc_metabuffer_size(int width, int height, int bpp) {
+   return platform_wrap_->get_rgb_ubwc_mb_size(width, height, bpp);
+}
+
 /**
  * Function to check whether the format is UBWC or not from the platform wrapper
  * @params    gbm format
@@ -107,70 +134,6 @@ bool cpu_can_wr(int prod_usage) {
     // Application intends to use CPU for rendering
     return true;
   }
-  return false;
-}
-
-uint32_t get_bpp_for_uncmprsd_rgb_fmt(int format) {
-  uint32_t bpp = 0;
-  switch (format) {
-    case GBM_FORMAT_RGBA8888:
-    case GBM_FORMAT_RGBX8888:
-    case GBM_FORMAT_BGRA8888:
-    case GBM_FORMAT_BGRX8888:
-    case GBM_FORMAT_XBGR8888:
-    case GBM_FORMAT_ABGR8888:
-    case GBM_FORMAT_ABGR2101010:
-      bpp = 4;
-      break;
-    case GBM_FORMAT_RGB888:
-      bpp = 3;
-      break;
-    case GBM_FORMAT_RGB565:
-    case GBM_FORMAT_BGR565:
-    case GBM_FORMAT_RGBA5551:
-    case GBM_FORMAT_RGBA4444:
-      bpp = 2;
-      break;
-    default:
-      LOG(LOG_ERR," New format request\n");
-      break;
-  }
-  return bpp;
-}
-
-/* Not currently supported formats
- case HAL_PIXEL_FORMAT_R_8:
- case HAL_PIXEL_FORMAT_RG_88:
-*/
-
-bool is_valid_uncmprsd_rgb_fmt(int format) {
-  switch (format) {
-    case GBM_FORMAT_XRGB8888:
-    case GBM_FORMAT_XBGR8888:
-    case GBM_FORMAT_ARGB8888:
-    case GBM_FORMAT_ABGR8888:
-    case GBM_FORMAT_RGBA8888:
-    case GBM_FORMAT_RGBX8888:
-    case GBM_FORMAT_RGB888:
-    case GBM_FORMAT_RGB565:
-    case GBM_FORMAT_BGR565:
-    case GBM_FORMAT_BGRA8888:
-    case GBM_FORMAT_RGBA5551:
-    case GBM_FORMAT_RGBA4444:
-    case GBM_FORMAT_BGRX8888:
-    case GBM_FORMAT_RGBA1010102:
-    case GBM_FORMAT_ARGB2101010:
-    case GBM_FORMAT_RGBX1010102:
-    case GBM_FORMAT_XRGB2101010:
-    case GBM_FORMAT_BGRA1010102:
-    case GBM_FORMAT_ABGR2101010:
-    case GBM_FORMAT_BGRX1010102:
-    case GBM_FORMAT_XBGR2101010:
-      return true;
-    default:
-      break;
-  }
-
   return false;
 }
 
@@ -261,6 +224,70 @@ int platform_wrap::is_valid_rgb_fmt(int format){
     }
     return is_supported;
 }
+
+uint32_t platform_wrap::get_bpp_for_uncmprsd_rgb_fmt(int format) {
+  uint32_t bpp = 0;
+  switch (format) {
+    case GBM_FORMAT_RGBA8888:
+    case GBM_FORMAT_RGBX8888:
+    case GBM_FORMAT_BGRA8888:
+    case GBM_FORMAT_BGRX8888:
+    case GBM_FORMAT_XBGR8888:
+    case GBM_FORMAT_ABGR8888:
+    case GBM_FORMAT_ABGR2101010:
+      bpp = 4;
+      break;
+    case GBM_FORMAT_RGB888:
+      bpp = 3;
+      break;
+    case GBM_FORMAT_RGB565:
+    case GBM_FORMAT_BGR565:
+    case GBM_FORMAT_RGBA5551:
+    case GBM_FORMAT_RGBA4444:
+      bpp = 2;
+      break;
+    default:
+      LOG(LOG_ERR," New format request\n");
+      break;
+  }
+  return bpp;
+}
+
+/* Not currently supported formats
+ case HAL_PIXEL_FORMAT_R_8:
+ case HAL_PIXEL_FORMAT_RG_88:
+*/
+bool platform_wrap::is_valid_uncmprsd_rgb_fmt(int format) {
+  switch (format) {
+    case GBM_FORMAT_XRGB8888:
+    case GBM_FORMAT_XBGR8888:
+    case GBM_FORMAT_ARGB8888:
+    case GBM_FORMAT_ABGR8888:
+    case GBM_FORMAT_RGBA8888:
+    case GBM_FORMAT_RGBX8888:
+    case GBM_FORMAT_RGB888:
+    case GBM_FORMAT_RGB565:
+    case GBM_FORMAT_BGR565:
+    case GBM_FORMAT_BGRA8888:
+    case GBM_FORMAT_RGBA5551:
+    case GBM_FORMAT_RGBA4444:
+    case GBM_FORMAT_BGRX8888:
+    case GBM_FORMAT_RGBA1010102:
+    case GBM_FORMAT_ARGB2101010:
+    case GBM_FORMAT_RGBX1010102:
+    case GBM_FORMAT_XRGB2101010:
+    case GBM_FORMAT_BGRA1010102:
+    case GBM_FORMAT_ABGR2101010:
+    case GBM_FORMAT_BGRX1010102:
+    case GBM_FORMAT_XBGR2101010:
+      return true;
+    default:
+      break;
+  }
+
+  return false;
+}
+
 
 // helper function
 unsigned int platform_wrap::get_size(int format, int width, int height, int usage,
