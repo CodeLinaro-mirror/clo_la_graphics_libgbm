@@ -206,9 +206,9 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
             ret = msmgbm_bo_cpu_unmap(bo);
 
          //Delete the Map entries if any
-        if((decr_refcnt(bo->ion_fd)) && (!msm_gbm_bo->import_flg))
+        if(decr_refcnt(bo->ion_fd))
         {
-            LOG(LOG_INFO,"Currently closing fd=%d\n",bo->ion_fd);
+            LOG(LOG_DBG,"Currently closing fd=%d\n",bo->ion_fd);
 
             /*
              * Close the fd's for both BO and Metadata
