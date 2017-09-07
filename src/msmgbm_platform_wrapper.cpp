@@ -15,6 +15,8 @@
 #define ALIGN(x, align) (((x) + ((align)-1)) & ~((align)-1))
 #define ASTC_BLOCK_SIZE 16
 
+bool g_ubwc_disable = false;
+
 namespace msm_gbm {
 
 extern "C" {
@@ -55,7 +57,8 @@ void qry_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int *alignedw,
  *
  */
 unsigned int qry_size(gbm_bufdesc *desc, unsigned int alignedw, unsigned int alignedh){
-    return platform_wrap_->get_size(desc->Format, desc->Width, desc->Height, 0, alignedw, alignedh);
+    return platform_wrap_->get_size(desc->Format, desc->Width, desc->Height, desc->Usage, alignedw,
+                                    alignedh);
 }
 
 /**
@@ -67,6 +70,46 @@ unsigned int qry_size(gbm_bufdesc *desc, unsigned int alignedw, unsigned int ali
  */
 bool is_valid_ubwc_format( int format) {
    return platform_wrap_->is_valid_ubwc_fmt(format);
+}
+
+
+/**
+ * Function to check whether the format is uncompressed RGB or not from the platform wrapper
+ * @params    gbm format
+ * @return    boolean 0 (compressed RGB format)
+ *                    1 (uncompressed RGB format)
+ *
+ */
+bool is_valid_uncmprsd_rgb_format( int format) {
+   return platform_wrap_->is_valid_uncmprsd_rgb_fmt(format);
+}
+
+/**
+ * Function to return bytes per pixel for a given uncompressed RGB format
+ * @params    uncompressed RGB gbm format
+ * @return    bytes per pixel
+ *
+ */
+uint32_t get_bpp_for_uncmprsd_rgb_format(int format) {
+   return platform_wrap_->get_bpp_for_uncmprsd_rgb_fmt(format);
+}
+
+
+uint32_t get_rgb_ubwc_metabuffer_size(int width, int height, int bpp) {
+   return platform_wrap_->get_rgb_ubwc_mb_size(width, height, bpp);
+}
+
+/**
+ * Function to check whether the format is UBWC or not from the platform wrapper
+ * @params    gbm format
+ * @params    int prod_usage
+ * @params    int cons_usage
+ * @return    boolean 0 (non UBWC format)
+ *                    1 (UBWC format)
+ *
+ */
+bool is_ubwc_enabled(int format, int prod_usage, int cons_usage) {
+   return platform_wrap_->is_ubwc_enbld(format, prod_usage, cons_usage);
 }
 
 /**
@@ -91,67 +134,6 @@ bool cpu_can_wr(int prod_usage) {
     // Application intends to use CPU for rendering
     return true;
   }
-  return false;
-}
-
-uint32_t get_bpp_for_uncmprsd_rgb_fmt(int format) {
-  uint32_t bpp = 0;
-  switch (format) {
-    case GBM_FORMAT_RGBA8888:
-    case GBM_FORMAT_RGBX8888:
-    case GBM_FORMAT_BGRA8888:
-    case GBM_FORMAT_BGRX8888:
-      bpp = 4;
-      break;
-    case GBM_FORMAT_RGB888:
-      bpp = 3;
-      break;
-    case GBM_FORMAT_RGB565:
-    case GBM_FORMAT_BGR565:
-    case GBM_FORMAT_RGBA5551:
-    case GBM_FORMAT_RGBA4444:
-      bpp = 2;
-      break;
-    default:
-      LOG(LOG_ERR," New format request\n");
-      break;
-  }
-  return bpp;
-}
-
-/* Not currently supported formats
- case HAL_PIXEL_FORMAT_R_8:
- case HAL_PIXEL_FORMAT_RG_88:
-*/
-
-bool is_valid_uncmprsd_rgb_fmt(int format) {
-  switch (format) {
-    case GBM_FORMAT_XRGB8888:
-    case GBM_FORMAT_XBGR8888:
-    case GBM_FORMAT_ARGB8888:
-    case GBM_FORMAT_ABGR8888:
-    case GBM_FORMAT_RGBA8888:
-    case GBM_FORMAT_RGBX8888:
-    case GBM_FORMAT_RGB888:
-    case GBM_FORMAT_RGB565:
-    case GBM_FORMAT_BGR565:
-    case GBM_FORMAT_BGRA8888:
-    case GBM_FORMAT_RGBA5551:
-    case GBM_FORMAT_RGBA4444:
-    case GBM_FORMAT_BGRX8888:
-    case GBM_FORMAT_RGBA1010102:
-    case GBM_FORMAT_ARGB2101010:
-    case GBM_FORMAT_RGBX1010102:
-    case GBM_FORMAT_XRGB2101010:
-    case GBM_FORMAT_BGRA1010102:
-    case GBM_FORMAT_ABGR2101010:
-    case GBM_FORMAT_BGRX1010102:
-    case GBM_FORMAT_XBGR2101010:
-      return true;
-    default:
-      break;
-  }
-
   return false;
 }
 
@@ -233,6 +215,8 @@ int platform_wrap::is_valid_rgb_fmt(int format){
         case GBM_FORMAT_XBGR8888:
         case GBM_FORMAT_ARGB8888:
         case GBM_FORMAT_ABGR8888:
+        case GBM_FORMAT_BGR565:
+        case GBM_FORMAT_ABGR2101010:
              is_supported = 1;
              break;
         default:
@@ -240,6 +224,70 @@ int platform_wrap::is_valid_rgb_fmt(int format){
     }
     return is_supported;
 }
+
+uint32_t platform_wrap::get_bpp_for_uncmprsd_rgb_fmt(int format) {
+  uint32_t bpp = 0;
+  switch (format) {
+    case GBM_FORMAT_RGBA8888:
+    case GBM_FORMAT_RGBX8888:
+    case GBM_FORMAT_BGRA8888:
+    case GBM_FORMAT_BGRX8888:
+    case GBM_FORMAT_XBGR8888:
+    case GBM_FORMAT_ABGR8888:
+    case GBM_FORMAT_ABGR2101010:
+      bpp = 4;
+      break;
+    case GBM_FORMAT_RGB888:
+      bpp = 3;
+      break;
+    case GBM_FORMAT_RGB565:
+    case GBM_FORMAT_BGR565:
+    case GBM_FORMAT_RGBA5551:
+    case GBM_FORMAT_RGBA4444:
+      bpp = 2;
+      break;
+    default:
+      LOG(LOG_ERR," New format request\n");
+      break;
+  }
+  return bpp;
+}
+
+/* Not currently supported formats
+ case HAL_PIXEL_FORMAT_R_8:
+ case HAL_PIXEL_FORMAT_RG_88:
+*/
+bool platform_wrap::is_valid_uncmprsd_rgb_fmt(int format) {
+  switch (format) {
+    case GBM_FORMAT_XRGB8888:
+    case GBM_FORMAT_XBGR8888:
+    case GBM_FORMAT_ARGB8888:
+    case GBM_FORMAT_ABGR8888:
+    case GBM_FORMAT_RGBA8888:
+    case GBM_FORMAT_RGBX8888:
+    case GBM_FORMAT_RGB888:
+    case GBM_FORMAT_RGB565:
+    case GBM_FORMAT_BGR565:
+    case GBM_FORMAT_BGRA8888:
+    case GBM_FORMAT_RGBA5551:
+    case GBM_FORMAT_RGBA4444:
+    case GBM_FORMAT_BGRX8888:
+    case GBM_FORMAT_RGBA1010102:
+    case GBM_FORMAT_ARGB2101010:
+    case GBM_FORMAT_RGBX1010102:
+    case GBM_FORMAT_XRGB2101010:
+    case GBM_FORMAT_BGRA1010102:
+    case GBM_FORMAT_ABGR2101010:
+    case GBM_FORMAT_BGRX1010102:
+    case GBM_FORMAT_XBGR2101010:
+      return true;
+    default:
+      break;
+  }
+
+  return false;
+}
+
 
 // helper function
 unsigned int platform_wrap::get_size(int format, int width, int height, int usage,
@@ -322,6 +370,14 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
             break;
         case GBM_FORMAT_YCrCb_420_SP_VENUS:
             size = VENUS_BUFFER_SIZE(COLOR_FMT_NV21, width, height);
+            break;
+        case GBM_FORMAT_YCbCr_420_TP10_UBWC:
+            // The macro returns the stride which is 4/3 times the width, hence * 3/4
+            //*aligned_w = (VENUS_Y_STRIDE(COLOR_FMT_NV12_BPP10_UBWC, width) * 3) / 4;
+            //*aligned_h = VENUS_Y_SCANLINES(COLOR_FMT_NV12_BPP10_UBWC, height);
+            size = VENUS_BUFFER_SIZE(COLOR_FMT_NV12_BPP10_UBWC, width, height);
+            LOG(LOG_INFO," VENUS_BUF_SIZE=%u, computed for Width=%u, Height=%u\n",
+                                  size, width, height);
             break;
         case GBM_FORMAT_BLOB:
         case GBM_FORMAT_RAW_OPAQUE:
@@ -418,24 +474,18 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
 
   LOG(LOG_DBG,"ubwc_enabled=%d, tile=%d \n",ubwc_enabled,tile);
 
-  tile = ubwc_enabled || is_mcro_tile_enbld(format, prod_usage, cons_usage);
+  tile = ubwc_enabled;
 
   LOG(LOG_DBG,"ubwc_enabled=%d, tile=%d \n",ubwc_enabled,tile);
 
   if (is_valid_uncmprsd_rgb_fmt(format))
     adreno_helper_->get_aligned_wdth_hght_uncmprsd_rgb_fmt(width, height, format, tile, alignedw, alignedh);
 
-  if (ubwc_enabled)
+  if (ubwc_enabled && !is_valid_rgb_fmt(format))
     get_yuv_ubwc_wdth_hght(width, height, format, alignedw, alignedh);
 
   if (is_valid_cmprsd_rgb_fmt(format))
     adreno_helper_->get_aligned_wdth_hght_cmprsd_rgb_fmt(width, height, format, alignedw, alignedh);
-
-  if (is_valid_rgb_fmt(format)) {
-    alignment = adreno_helper_->get_gpu_pxl_align();
-    *alignedw = ALIGN(width, alignment);
-    *alignedh = height;
-  }
 
   // Below should be only YUV family
   switch (format) {
@@ -488,13 +538,9 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
 
 }
 
-// Explicitly defined UBWC formats
+// Explicitly defined UBWC formats Typically used for Video formats.
 bool platform_wrap::is_valid_ubwc_fmt(int format) {
   switch (format) {
-    case GBM_FORMAT_YCbCr_420_SP_VENUS_UBWC:
-    case GBM_FORMAT_YCbCr_420_TP10_UBWC:
-    case GBM_FORMAT_YCbCr_420_P010_UBWC:
-      return true;
     default:
       return false;
   }
@@ -504,10 +550,11 @@ bool platform_wrap::is_ubwc_support_enbld(int format) {
   // Existing HAL formats with UBWC support
   switch (format) {
     case GBM_FORMAT_BGR565:
+    case GBM_FORMAT_XBGR8888:
+    case GBM_FORMAT_ABGR8888:
+    case GBM_FORMAT_ABGR2101010:
     case GBM_FORMAT_RGBA8888:
     case GBM_FORMAT_RGBX8888:
-    case GBM_FORMAT_NV12_ENCODEABLE:
-    case GBM_FORMAT_YCbCr_420_SP_VENUS:
       return true;
     default:
       break;
@@ -518,11 +565,16 @@ bool platform_wrap::is_ubwc_support_enbld(int format) {
 
 bool platform_wrap::is_ubwc_enbld(int format, int prod_usage,
                               int cons_usage) {
+    // debug flag to disable UBWC (useful for troubleshooting)
+    if (g_ubwc_disable) {
+        LOG(LOG_INFO,"UBWC feature is disabled\n");
+        return false;
+    }
+
     // Allow UBWC, if client is using an explicitly defined UBWC pixel format.
     if (is_valid_ubwc_fmt(format)) {
         return true;
     }
-
 
     // Allow UBWC, if an OpenGL client sets UBWC usage flag and GPU plus MDP
     // support the format. OR if a non-OpenGL client like Rotator, sets UBWC
@@ -542,10 +594,9 @@ bool platform_wrap::is_ubwc_enbld(int format, int prod_usage,
         }
     }
 
-
     return false;
 }
-
+// TODO (user) : check for other formats with mcro-tile
 bool platform_wrap::is_mcro_tile_enbld(int format, int prod_usage, int cons_usage) {
   bool tile_enabled = false;
 
@@ -628,10 +679,9 @@ unsigned int platform_wrap::get_ubwc_size(int width, int height, int format, uns
   uint32_t bpp = 0;
   switch (format) {
     case GBM_FORMAT_BGR565:
-    case GBM_FORMAT_RGBA8888:
-    case GBM_FORMAT_RGBX8888:
-    case GBM_FORMAT_RGBA1010102:
-    case GBM_FORMAT_RGBX1010102:
+    case GBM_FORMAT_XBGR8888:
+    case GBM_FORMAT_ABGR8888:
+    case GBM_FORMAT_ABGR2101010:
       bpp = get_bpp_for_uncmprsd_rgb_fmt(format);
       size = alignedw * alignedh * bpp;
       size += get_rgb_ubwc_mb_size(width, height, bpp);

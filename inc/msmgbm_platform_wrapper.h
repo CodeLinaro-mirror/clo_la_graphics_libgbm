@@ -91,6 +91,18 @@ class platform_wrap {
    *           false : fail
    */
   int is_valid_rgb_fmt(int gbm_format);
+
+  uint32_t get_bpp_for_uncmprsd_rgb_fmt(int format);
+
+  /**
+   * Function to check whether the format is uncompressed RGB
+   * @params    gbm format
+   * @return    boolean 0 (compressed RGB format)
+   *                    1 (uncompressed RGB format)
+   *
+   */
+  bool is_valid_uncmprsd_rgb_fmt(int format);
+
   /**
    * Function to query UBWC feature support
    * @return   true : success
@@ -164,7 +176,31 @@ extern "C" {
     * @return    boolean 0 (non UBWC format)
     *                    1 (UBWC format)
     */
-    bool is_valid_ubwc_fmt(int format);
+    bool is_valid_ubwc_format(int format);
+
+    /**
+     * Function to return bytes per pixel for a given uncompressed RGB format
+     * @params    uncompressed RGB gbm format
+     * @return    bytes per pixel
+     *
+     */
+    uint32_t get_bpp_for_uncmprsd_rgb_format(int format);
+
+    /**
+     * Function to return bytes needed to represent UBWC RGB Metabuffer
+     * @params    RGB gbm format
+     * @return    size of UBWC RGB meta buffer
+     *
+     */
+    uint32_t get_rgb_ubwc_metabuffer_size(int width, int height, int bpp);
+
+    /**
+    * C wrapper Function to check whether the format is uncompressed RGB format or not.
+    * @params    gbm format
+    * @return    boolean 0 (compressed RGB format)
+    *                    1 (uncompressed RGB format)
+    */
+    bool is_valid_uncmprsd_rgb_format(int format);
 
     /**
      * C wrapper Function to delete platform wrapper object

@@ -271,6 +271,7 @@ static int GetFormatBpp(uint32_t format)
    switch(format)
    {
         case GBM_FORMAT_RGB565:
+        case GBM_FORMAT_BGR565:
             return 2;
         case GBM_FORMAT_RGB888:
             return 3;
@@ -280,6 +281,7 @@ static int GetFormatBpp(uint32_t format)
         case GBM_FORMAT_XBGR8888:
         case GBM_FORMAT_ARGB8888:
         case GBM_FORMAT_ABGR8888:
+        case GBM_FORMAT_ABGR2101010:
             return 4;
         case GBM_FORMAT_YCbCr_420_SP:
         case GBM_FORMAT_YCrCb_420_SP:
@@ -302,6 +304,7 @@ static int IsFormatSupported(uint32_t format)
     switch(format)
     {
         case GBM_FORMAT_RGB565:
+        case GBM_FORMAT_BGR565:
         case GBM_FORMAT_RGB888:
         case GBM_FORMAT_RGBA8888:
         case GBM_FORMAT_RGBX8888:
@@ -314,6 +317,7 @@ static int IsFormatSupported(uint32_t format)
         case GBM_FORMAT_YCbCr_420_SP_VENUS:
         case GBM_FORMAT_NV12_ENCODEABLE:
         case GBM_FORMAT_NV12:
+        case GBM_FORMAT_ABGR2101010:
         case GBM_FORMAT_YCbCr_420_TP10_UBWC:
         case GBM_FORMAT_YCbCr_420_P010_UBWC:
             is_supported = 1;
@@ -334,6 +338,7 @@ is_format_rgb(uint32_t format)
     switch(format)
     {
         case GBM_FORMAT_RGB565:
+        case GBM_FORMAT_BGR565:
         case GBM_FORMAT_RGB888:
         case GBM_FORMAT_RGBA8888:
         case GBM_FORMAT_RGBX8888:
@@ -341,6 +346,7 @@ is_format_rgb(uint32_t format)
         case GBM_FORMAT_XBGR8888:
         case GBM_FORMAT_ARGB8888:
         case GBM_FORMAT_ABGR8888:
+        case GBM_FORMAT_ABGR2101010:
             result = 1;
             break;
         default:
@@ -581,6 +587,9 @@ msmgbm_bo_create(struct gbm_device *gbm,
                 return NULL;
             }
             LOG(LOG_DBG,"MT_BO Mapped Addr:= %p\n",mt_base);
+
+             // Initiliaze the meta_data structure
+             memset(mt_base, 0 , mt_size);
         }else
         {
             LOG(LOG_ERR,"ION_IOC_MAP failed on Metadata BO Err:\n%s\n",strerror(errno));
@@ -622,30 +631,20 @@ msmgbm_bo_create(struct gbm_device *gbm,
                                                             strerror(errno));
         return NULL;
     }
-     ret = init_metadata(mt_size, mt_fd_data.fd);
-     if(ret != GBM_ERROR_NONE)
-        return NULL;
 
     //Update the secure buffer flag info
     if(usage & GBM_BO_USAGE_PROTECTED_QTI)
     {
-        void *base;
-        struct meta_data_t *data = NULL;
-
-        data = (struct meta_data_t *)mmap(NULL, mt_size, PROT_READ|PROT_WRITE, MAP_SHARED,
-                                                                         mt_fd_data.fd, 0);
-        if (data == MAP_FAILED) {
-            LOG(LOG_ERR,"Map failed \n %s\n",strerror(errno));
-            return GBM_ERROR_BAD_HANDLE;
-        }
-
+        struct meta_data_t *data = (struct meta_data_t *)mt_base;
         data->is_buffer_secure = true;
         LOG(LOG_DBG,"Updating the Secure Buffer status =:%d\n",data->is_buffer_secure);
+    }
 
-        if(munmap(data, mt_size)){
-            LOG(LOG_ERR,"failed to unmap ptr %p\n%s\n",(void*)data,strerror(errno));
-            return GBM_ERROR_BAD_VALUE;
-        }
+    // Update UBWC buffer flag info
+    if (is_ubwc_enabled(format, usage, usage)) {
+        struct meta_data_t *data = (struct meta_data_t *)mt_base;
+        data->is_buffer_ubwc = true;
+        LOG(LOG_DBG,"Updating the UBWC buffer status =:%d\n",data->is_buffer_ubwc);
     }
 
     //Create a gbm_buf_info and to the map entry
@@ -801,6 +800,28 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     bufdesc.Height = buffer_info->height;
     bufdesc.Format = buffer_info->format;
     bufdesc.Usage  = usage;
+
+    if (gbo_info.metadata_fd != -1) {
+        // Check whether imported gbm bo was UBWC allocated.
+        struct meta_data_t *meta_data;
+        meta_data = mmap(NULL, query_metadata_size(), PROT_READ|PROT_WRITE, MAP_SHARED,
+                         gbo_info.metadata_fd, 0);
+        if (meta_data == MAP_FAILED) {
+            LOG(LOG_ERR," Map failed for gbo_info.metadata_fd: %d %s\n",
+                                       gbo_info.metadata_fd, strerror(errno));
+            return GBM_ERROR_BAD_HANDLE;
+        }
+        if (meta_data->is_buffer_ubwc) {
+            bufdesc.Usage |= GBM_BO_USAGE_UBWC_ALIGNED_QTI | GBM_BO_USAGE_HW_RENDERING_QTI;
+        }
+        if (meta_data) {
+          if(munmap(meta_data, query_metadata_size())){
+              LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
+              return GBM_ERROR_BAD_VALUE;
+          }
+        }
+    }
+
 
     /*Query the size*/
     /*Currently by default we query the aligned dimensions from
@@ -1132,6 +1153,29 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     bufdesc.Format = buffer_info->format;
     bufdesc.Usage  = usage;
 
+    if (buffer_info->metadata_fd != -1) {
+        // Check whether imported gbm bo was UBWC allocated.
+        struct meta_data_t *meta_data;
+
+        meta_data = mmap(NULL, query_metadata_size(), PROT_READ|PROT_WRITE, MAP_SHARED,
+                         buffer_info->metadata_fd, 0);
+        if (meta_data == MAP_FAILED) {
+            LOG(LOG_ERR," Map failed for gbo_info->metadata_fd: %d %s\n",
+                                       buffer_info->metadata_fd, strerror(errno));
+            return GBM_ERROR_BAD_HANDLE;
+        }
+        if (meta_data->is_buffer_ubwc) {
+            bufdesc.Usage |= GBM_BO_USAGE_UBWC_ALIGNED_QTI | GBM_BO_USAGE_HW_RENDERING_QTI;
+        }
+        if (meta_data) {
+          if(munmap(meta_data, query_metadata_size())){
+              LOG(LOG_ERR," Map failed \n %s\n",strerror(errno));
+              return GBM_ERROR_BAD_VALUE;
+          }
+        }
+    }
+
+
     /*Query the size*/
     /*Currently by default we query the aligned dimensions from
       adreno utils*/
@@ -1362,7 +1406,6 @@ msmgbm_surface_create(struct gbm_device *gbm,
     struct msmgbm_surface*msm_gbmsurf = NULL;
 #ifdef ALLOCATE_SURFACE_BO_AT_CREATION
     int index;
-    int usage = GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING;
 #endif
 
     if(msm_dev == NULL){
@@ -1386,6 +1429,7 @@ msmgbm_surface_create(struct gbm_device *gbm,
     gsurf->format = format;
     gsurf->height = height;
     gsurf->width = width;
+    gsurf->flags = flags;
     gsurf->surface_destroy = msmgbm_surface_destroy;
     gsurf->surface_has_free_buffers =  msmgbm_surface_has_free_buffers;
     gsurf->surface_release_buffer = msmgbm_surface_release_buffer;
@@ -1396,7 +1440,7 @@ msmgbm_surface_create(struct gbm_device *gbm,
 
 #ifdef ALLOCATE_SURFACE_BO_AT_CREATION
     for(index =0; index < NUM_BACK_BUFFERS; index++) {
-       msm_gbmsurf->bo[index] = to_msmgbm_bo(msmgbm_bo_create( gbm, width, height, format, usage));
+       msm_gbmsurf->bo[index] = to_msmgbm_bo(msmgbm_bo_create(gbm, width, height, format, flags));
        if(msm_gbmsurf->bo[index] == NULL){
            LOG(LOG_ERR," Unable to create Surface BO %d\n", index);
            free_surface_bo(msm_gbmsurf, index);
@@ -1404,6 +1448,7 @@ msmgbm_surface_create(struct gbm_device *gbm,
        }
     }
 #endif
+
     return gsurf;
 }
 
@@ -2072,8 +2117,8 @@ int msmgbm_perform(int operation, ... )
                 struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
                 int *ubwc_status = va_arg(args,int *);
 
-                 *ubwc_status = is_valid_ubwc_format(gbo->format);
-                 res = GBM_ERROR_NONE;
+                 res = msmgbm_get_metadata(gbo, GBM_METADATA_GET_UBWC_BUF_STAT,
+                                           (void *)ubwc_status);
             }
             break;
         case GBM_PERFORM_GET_YUV_PLANE_INFO:
@@ -2204,12 +2249,99 @@ int msmgbm_perform(int operation, ... )
                 res = GBM_ERROR_NONE;
             }
             break;
+        case GBM_PERFORM_GET_SURFACE_UBWC_STATUS:
+            {
+                struct gbm_surface *gbm_surf = va_arg(args, struct gbm_surface *);
+                int *ubwc_status = va_arg(args,int *);
+
+                *ubwc_status =  is_ubwc_enabled(gbm_surf->format, gbm_surf->flags, gbm_surf->flags);
+
+                res = GBM_ERROR_NONE;
+            }
+            break;
+        case GBM_PERFORM_GET_RGB_DATA_ADDRESS:
+            {
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                void **rgb_data = va_arg(args, void **);
+                res = msmgbm_get_rgb_data_address(gbo, rgb_data);
+            }
+			break;
+        case GBM_PERFORM_GET_WL_RESOURCE_FROM_GBM_BUF_INFO:
+            {
+                struct gbm_buf_info *buffer_info = va_arg(args, struct gbm_buf_info *);
+                struct wl_resource *resource = va_arg(args, struct wl_resource *);
+                struct gbm_buf_resource *buf_resource;
+
+                buf_resource = (struct gbm_buf_resource *)calloc(1, sizeof(struct gbm_buf_resource));
+                buf_resource->buffer_info = buffer_info;
+                buf_resource->magic = 0x1;
+                wl_resource_set_user_data(resource, (void *)buf_resource);
+
+                res = GBM_ERROR_NONE;
+            }
+            break;
+        case GBM_PERFORM_GET_GBM_BUF_INFO_FROM_WL_RESOURCE:
+            {
+                struct wl_resource *resource = va_arg(args, struct wl_resource *);
+                struct gbm_buf_info *buffer_info = va_arg(args, struct gbm_buf_info *);
+                struct gbm_buf_resource *buf_resource;
+
+                if (resource != NULL) {
+                    buf_resource = wl_resource_get_user_data(resource);
+                    if (buf_resource == NULL) {
+                        LOG(LOG_ERR,"INVALID buffer_info\n");
+                        res = GBM_ERROR_UNDEFINED;
+                    } else if (buf_resource->magic != 0x1) {
+                      LOG(LOG_ERR,"INVALID buffer_info\n");
+                      res = GBM_ERROR_BAD_HANDLE;
+                    } else {
+                        buffer_info->fd = buf_resource->buffer_info->fd;
+                        buffer_info->metadata_fd = buf_resource->buffer_info->metadata_fd;
+                        buffer_info->width = buf_resource->buffer_info->width;
+                        buffer_info->height = buf_resource->buffer_info->height;
+                        buffer_info->format = buf_resource->buffer_info->format;
+                        res = GBM_ERROR_NONE;
+                    }
+                }
+            }
+            break;
          default:
                 LOG(LOG_INFO,"PERFORM Operation not supported\n");
             break;
     }
     va_end(args);
     return res;
+}
+
+int msmgbm_get_rgb_data_address(struct gbm_bo *gbo, void **rgb_data) {
+    int ret = GBM_ERROR_NONE;
+    int ubwc_status = 0;
+    int Bpp; //Bytes per pixel
+    int metaBuffer_size;
+
+    // This api is for RGB* formats
+    if (!is_valid_uncmprsd_rgb_format(gbo->format)) {
+      return GBM_ERROR_BAD_VALUE;
+    }
+
+    // Query whether BO is UBWC allocated
+    msmgbm_get_metadata(gbo, GBM_METADATA_GET_UBWC_BUF_STAT, &ubwc_status);
+
+    if (!ubwc_status) {
+      // BO is Linearly allocated. Return cpu_address
+      *rgb_data = msmgbm_bo_cpu_map(gbo);
+    } else {
+      // BO is UBWC allocated
+      // Compute bytes per pixel
+      Bpp = get_bpp_for_uncmprsd_rgb_format(gbo->format);
+
+      // Compute meta size
+      metaBuffer_size = get_rgb_ubwc_metabuffer_size(gbo->aligned_width, gbo->aligned_height, Bpp);
+
+      *rgb_data = (void *) (msmgbm_bo_cpu_map(gbo) + metaBuffer_size);
+    }
+
+    return ret;
 }
 
 int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
@@ -2394,6 +2526,9 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
         case GBM_METADATA_GET_COLOR_METADATA:
             *((ColorMetaData *)param) = data->color_info;
             break;
+        case GBM_METADATA_GET_UBWC_BUF_STAT:
+            *((int *)param) = data->is_buffer_ubwc;
+            break;
         default:
             LOG(LOG_ERR," Operation currently not supported\n");
             res = GBM_ERROR_UNSUPPORTED;
@@ -2476,7 +2611,6 @@ int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
 
      switch(gbo->format){
        //Semiplanar
-        default:
         case GBM_FORMAT_YCbCr_420_SP:
         case GBM_FORMAT_YCrCb_420_SP:
         case GBM_FORMAT_YCbCr_420_SP_VENUS:
@@ -2492,6 +2626,9 @@ int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
         case GBM_FORMAT_YCbCr_420_P010_UBWC:
              get_yuv_ubwc_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                         COLOR_FMT_P010_UBWC, buf_lyt);
+             break;
+        default:
+             res = GBM_ERROR_UNSUPPORTED;
              break;
      }
 
@@ -2594,7 +2731,6 @@ int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
     {
         switch(gbo->format){
            //Semiplanar
-            default:
             case GBM_FORMAT_YCbCr_420_SP:
             case GBM_FORMAT_YCrCb_420_SP:
             case GBM_FORMAT_YCbCr_420_SP_VENUS:
@@ -2610,6 +2746,9 @@ int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
             case GBM_FORMAT_YCbCr_420_P010_UBWC:
                  get_yuv_ubwc_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                             COLOR_FMT_P010_UBWC, buf_lyt);
+                 break;
+            default:
+                 res = GBM_ERROR_UNSUPPORTED;
                  break;
         }
     }
