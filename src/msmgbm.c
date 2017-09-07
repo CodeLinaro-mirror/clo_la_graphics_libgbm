@@ -2506,7 +2506,30 @@ int msmgbm_get_metadata(struct gbm_bo *gbo, int paramType,void *param) {
             *((float *)param) = data->refresh_rate;
             break;
         case GBM_METADATA_GET_COLOR_SPACE:
-            *((int *)param) = data->color_space;
+            *((int *)param) = 0;
+
+            if (data->operation & GBM_METADATA_SET_COLOR_SPACE) {
+              *((int *)param) = data->color_space;
+            } else if (data->operation & GBM_METADATA_SET_COLOR_METADATA) {
+              switch (data->color_info.colorPrimaries) {
+                case ColorPrimaries_BT709_5:
+                  *((int *)param) = GBM_METADATA_COLOR_SPACE_ITU_R_709;
+                  break;
+                case ColorPrimaries_BT601_6_525:
+                  *((int *)param) = (data->color_info.range) ?
+                                      GBM_METADATA_COLOR_SPACE_ITU_R_601_FR :
+                                      GBM_METADATA_COLOR_SPACE_ITU_R_601;
+                  break;
+                case ColorPrimaries_BT2020:
+                  *((int *)param) = (data->color_info.range) ?
+                                     GBM_METADATA_COLOR_SPACE_ITU_R_2020_FR :
+                                     GBM_METADATA_COLOR_SPACE_ITU_R_2020;
+                  break;
+                default:
+                  LOG(LOG_ERR," Unknown Color Space:%d\n", data->color_info.colorPrimaries);
+                  break;
+              }
+            }
             break;
         case GBM_METADATA_GET_MAP_SECURE_BUFFER:
             *((uint32_t *)param) = data->map_secure_buffer;

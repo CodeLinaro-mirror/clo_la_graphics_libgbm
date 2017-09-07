@@ -1781,6 +1781,57 @@ static int test_import_wl_buffer()
 
 
 /*
+ * Tests repeated alloc/free with
+ *  color space
+ */
+static int test_validate_colorspace()
+{
+    int i;
+    struct gbm_bo *gb_bo[1000];
+    int ret;
+    int meta_fd;
+    uint32_t align_wdth;
+    uint32_t align_hght;
+    void *prm;
+    int colorspace_set = 1;
+    int colorspace_get;
+
+    for(i = 0; i < 2; i++) {
+        printf("test_alloc_free run(%d)\n",i);
+        gb_bo[i] = gbm_bo_create(gbm, 1024, 1024, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING);
+        CHECK(check_bo(gb_bo[i]));
+
+        prm = (void *)&colorspace_set;
+        //Testing Set and Get Metadata
+        printf("Set param addr=%x , value=%u\n",prm,*(unsigned int *)prm);
+        ret = gbm_perform(GBM_PERFORM_SET_METADATA, gb_bo[i], GBM_METADATA_SET_COLOR_SPACE, prm);
+        if(ret == GBM_ERROR_NONE)
+            printf("Set Metadata Success\n");
+        else
+            printf("Set Metadata Failed\n");
+
+        prm = (void *)&colorspace_get;
+        ret = gbm_perform(GBM_PERFORM_GET_METADATA, gb_bo[i], GBM_METADATA_GET_COLOR_SPACE, prm);
+
+        if (ret == GBM_ERROR_NONE) {
+            printf("Get Metadata Success\n");
+            if (colorspace_get != colorspace_set)
+                printf("set-get mismatch Set=%d, Get=%d\n", colorspace_set, colorspace_get);
+            else
+                printf("Metdata-validate, set-get Matched => %x\n", colorspace_get);
+        }
+        else
+            printf("Get Metadata Failed\n");
+     }
+
+    for(i = 0; i < 2; i++)
+        gbm_bo_destroy(gb_bo[i]);
+
+    return 1;
+}
+
+
+/*
  * Tests destruction.
  */
 static int test_destroy()
@@ -1863,7 +1914,30 @@ static int test_multi_create_device(void)
     return 1;
 
 }
-
+int gbm_test_help() {
+  printf("Please Enter Test No:\n");
+  printf("1 for Create/Destroy GBM device\n");
+  printf("2 for BO Write/Read, Hash Map dump, BO Dump and CPU map/unmap Operation\n");
+  printf("3 for Validate DRM Magic ID\n");
+  printf("4 for Get/Set Metadata Operation\n");
+  printf("5 for stress Alloc/Destroy BO \n");
+  printf("6 for stress different size Alloc/Destroy BO \n");
+  printf("7 for stress different standard formats Alloc/Destroy BO \n");
+  printf("8 for Surface Create/Destroy and other Surface related operations\n");
+  printf("9 for BO Create/Destroy and with VENUS FORMAT\n");
+  printf("10 for BO Create/Destroy and import fd\n");
+  printf("11 for BO Create/Destroy and import gbm buf\n");
+  printf("12 for BO Create/Destroy and import wl buf\n");
+  printf("13 for BO Write/Read and CPU map/unmap Operation on Secure Buffer\n");
+  printf("14 for GBM  Multiple device/destroy calls\n");
+  printf("15 Test Metadata fd\n");
+  printf("16 Test Get aligned width and height\n");
+  printf("17 Test Get UBWC status\n");
+  printf("18 Test UBWC status on Surface\n");
+  printf("19 Validate gbm_buf_info from wl_resource\n");
+  printf("20 Test Colorspace metadata operations on BO\n");
+  return 0;
+}
 int main(int argc, char *argv[])
 {
     int result=1;
@@ -1872,27 +1946,7 @@ int main(int argc, char *argv[])
     if(argc > 1)
         param=atoi(argv[argc-1]);
     else {
-        printf("Please Enter Test No:\n");
-        printf("1 for Create/Destroy GBM device\n");
-        printf("2 for BO Write/Read, Hash Map dump, BO Dump and CPU map/unmap Operation\n");
-        printf("3 for Validate DRM Magic ID\n");
-        printf("4 for Get/Set Metadata Operation\n");
-        printf("5 for stress Alloc/Destroy BO \n");
-        printf("6 for stress different size Alloc/Destroy BO \n");
-        printf("7 for stress different standard formats Alloc/Destroy BO \n");
-        printf("8 for Surface Create/Destroy and other Surface related operations\n");
-        printf("9 for BO Create/Destroy and with VENUS FORMAT\n");
-        printf("10 for BO Create/Destroy and import fd\n");
-        printf("11 for BO Create/Destroy and import gbm buf\n");
-        printf("12 for BO Create/Destroy and import wl buf\n");
-        printf("13 for BO Write/Read and CPU map/unmap Operation on Secure Buffer\n");
-        printf("14 for GBM  Multiple device/destroy calls\n");
-        printf("15 Test Metadata fd\n");
-        printf("16 Test Get aligned width and height\n");
-        printf("17 Test Get UBWC status\n");
-        printf("18 Test UBWC status on Surface\n");
-        printf("19 Validate gbm_buf_info from wl_resource\n");
-        return 0;
+        return gbm_test_help();
     }
 
     switch(param) {
@@ -1957,17 +2011,17 @@ int main(int argc, char *argv[])
             result &= test_init();
             result &= test_alloc_free_validate_meta_fd();
             result &= test_destroy();
-        break;
+            break;
         case 16:
             result &= test_init();
             result &= test_get_aligned_width_height();
             result &= test_destroy();
-        break;
+            break;
         case 17:
             result &= test_init();
             result &= test_get_ubwc_status();
             result &= test_destroy();
-        break;
+            break;
         case 18:
             result &= test_init();
             result &= test_surface_ubwc_status();
@@ -1978,29 +2032,14 @@ int main(int argc, char *argv[])
             result &= test_validate_gbmbuf_wlresource();
             result &= test_destroy();
             break;
-        default:
-            printf("Please Enter Test No:\n");
-            printf("1 for Create/Destroy GBM device\n");
-            printf("2 for BO Write/Read, Hash Map dump, BO Dump and CPU map/unmap Operation\n");
-            printf("3 for Validate DRM Magic ID\n");
-            printf("4 for Get/Set Metadata Operation\n");
-            printf("5 for stress Alloc/Destroy BO \n");
-            printf("6 for stress different size Alloc/Destroy BO \n");
-            printf("7 for stress different standard formats Alloc/Destroy BO \n");
-            printf("8 for Surface Create/Destroy and other Surface related operations\n");
-            printf("9 for  BO Create/Destroy and with VENUS FORMAT\n");
-            printf("10 for BO Create/Destroy and import fd\n");
-            printf("11 for BO Create/Destroy and import gbm buf\n");
-            printf("12 for BO Create/Destroy and import wl buf\n");
-            printf("13 for BO Write/Read and CPU map/unmap Operation on Secure Buffer\n");
-            printf("14 for GBM  Multiple device/destroy calls\n");
-            printf("15 Test Metadata fd\n");
-            printf("16 Test Get aligned width and height\n");
-            printf("17 Test Get UBWC status\n");
-            printf("18 Test UBWC status on Surface\n");
-            printf("19 Validate gbm_buf_info from wl_resource\n");
-            return 0;
+        case 20:
+            result &= test_init();
+            result &= test_validate_colorspace();
+            result &= test_destroy();
             break;
+        default:
+            gbm_test_help();
+            return 0;
     }
 
     if (!result) {
