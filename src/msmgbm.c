@@ -2235,12 +2235,13 @@ int msmgbm_perform(int operation, ... )
         case GBM_PERFORM_GET_BUFFER_SIZE_DIMENSIONS:
             {
                 struct gbm_buf_info * buf_info = va_arg(args, struct gbm_buf_info *);
+                uint32_t usage_flags = va_arg(args, uint32_t);
                 uint32_t *align_wdth = va_arg(args, uint32_t *);
                 uint32_t *align_hght = va_arg(args, uint32_t *);
                 uint32_t *size = va_arg(args, uint32_t *);
 
                 struct gbm_bufdesc bufdesc = {buf_info->width, buf_info->height,
-                                              buf_info->format, 0};
+                                              buf_info->format, usage_flags};
 
                 qry_aligned_wdth_hght(&bufdesc, align_wdth, align_hght);
 
