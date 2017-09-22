@@ -541,6 +541,8 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
 // Explicitly defined UBWC formats Typically used for Video formats.
 bool platform_wrap::is_valid_ubwc_fmt(int format) {
   switch (format) {
+    case GBM_FORMAT_YCbCr_420_TP10_UBWC:
+      return true;
     default:
       return false;
   }
