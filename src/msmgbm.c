@@ -1069,7 +1069,7 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
-    LOG(LOG_INFO," fd=%d format: 0x%x width: %d height: %d \n",buffer_info->fd, buffer_info->format,
+    LOG(LOG_DBG," fd=%d format: 0x%x width: %d height: %d \n",buffer_info->fd, buffer_info->format,
                                                             buffer_info->width, buffer_info->height);
 
     if(1 == IsFormatSupported(buffer_info->format))
