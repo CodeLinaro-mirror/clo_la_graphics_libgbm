@@ -92,7 +92,12 @@ void  incr_refcnt(int fd) {
  *
  */
 int  decr_refcnt(int fd){
-    msmgbm_mapper_->del_map_entry(fd);
+    if (msmgbm_mapper_)
+        return msmgbm_mapper_->del_map_entry(fd);
+    else {
+        LOG(LOG_INFO,"gbm mapper had been de-instantiated\n");
+        return 1;
+    }
 }
 
 /**
@@ -234,5 +239,6 @@ int msmgbm_mapper::del_map_entry(int fd) {
            return 1;
        }else
            return 0;
+    return 1;
 }
 }  // namespace msm_gbm
