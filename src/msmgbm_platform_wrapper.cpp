@@ -562,6 +562,7 @@ bool platform_wrap::is_ubwc_support_enbld(int format) {
     case GBM_FORMAT_ABGR2101010:
     case GBM_FORMAT_RGBA8888:
     case GBM_FORMAT_RGBX8888:
+    case GBM_FORMAT_NV12:
       return true;
     default:
       break;
@@ -621,6 +622,7 @@ bool platform_wrap::is_mcro_tile_enbld(int format, int prod_usage, int cons_usag
     case GBM_FORMAT_BGRA8888:
     case GBM_FORMAT_RGB565:
     case GBM_FORMAT_BGR565:
+    case GBM_FORMAT_NV12:
       if (!cpu_can_accss(prod_usage, cons_usage)) {
         // not touched by CPU
         tile_enabled = true;
