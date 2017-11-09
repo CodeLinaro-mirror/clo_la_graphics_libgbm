@@ -355,6 +355,7 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
         case GBM_FORMAT_YCrCb_422_SP:
         case GBM_FORMAT_YCbCr_422_I:
         case GBM_FORMAT_YCrCb_422_I:
+        case GBM_FORMAT_UYVY:
             if(width & 1) {
                 LOG(LOG_ERR," width is odd for the YUV422_SP format\n");
                 return 0;
@@ -466,6 +467,9 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
   bool ubwc_enabled = false;
   int tile = 0;
 
+  *alignedw = width;
+  *alignedh = height;
+
   LOG(LOG_DBG,"width=%d, height=%d,format=%d, usage=%d\n",width,height,
                                                      format,prod_usage);
 
@@ -505,6 +509,7 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
     case GBM_FORMAT_YCrCb_422_SP:
     case GBM_FORMAT_YCbCr_422_I:
     case GBM_FORMAT_YCrCb_422_I:
+    case GBM_FORMAT_UYVY:
       *alignedw = ALIGN(width, 16);
       break;
     case GBM_FORMAT_YCbCr_420_SP_VENUS:

@@ -34,8 +34,8 @@
 #define DRM_MODULE_NAME "msm_drm"
 #define ION_DEVICE_NAME "/dev/ion"
 #define YUV_420_SP_BPP  1
+#define YUV_422_SP_BPP  2
 #define MAX_YUV_PLANES  3
-#define DUAL_PLANES     2
 #define CHROMA_STEP     2
 #define msmgbm_perform gbm_perform
 #define msmgbm_get_priv gbm_get_priv
@@ -272,6 +272,7 @@ static int GetFormatBpp(uint32_t format)
    {
         case GBM_FORMAT_RGB565:
         case GBM_FORMAT_BGR565:
+        case GBM_FORMAT_UYVY:
             return 2;
         case GBM_FORMAT_RGB888:
             return 3;
@@ -316,6 +317,7 @@ static int IsFormatSupported(uint32_t format)
         case GBM_FORMAT_YCrCb_420_SP:
         case GBM_FORMAT_YCbCr_420_SP_VENUS:
         case GBM_FORMAT_NV12_ENCODEABLE:
+        case GBM_FORMAT_UYVY:
         case GBM_FORMAT_NV12:
         case GBM_FORMAT_ABGR2101010:
         case GBM_FORMAT_YCbCr_420_TP10_UBWC:
@@ -2578,8 +2580,6 @@ void get_yuv_sp_plane_info(int width, int height, int bpp,
     ystride=width * bpp;
     cstride=width * bpp;
 
-    buf_lyt->num_planes = DUAL_PLANES;
-
     buf_lyt->planes[0].top_left = buf_lyt->planes[0].offset = 0;
     buf_lyt->planes[1].top_left = buf_lyt->planes[1].offset = ystride * height;
     buf_lyt->planes[2].top_left = buf_lyt->planes[2].offset = ystride * height + 1;
@@ -2615,8 +2615,6 @@ void get_yuv_ubwc_sp_plane_info(int width, int height,
    c_meta_height = VENUS_UV_META_SCANLINES(color_format, height);
    c_meta_size = ALIGN((c_meta_stride * c_meta_height), alignment);
 
-   buf_lyt->num_planes = DUAL_PLANES;
-
    buf_lyt->planes[0].top_left = buf_lyt->planes[0].offset = y_meta_size;
    buf_lyt->planes[1].top_left = buf_lyt->planes[1].offset = y_meta_size + y_size + c_meta_size;
    buf_lyt->planes[2].top_left = buf_lyt->planes[2].offset = y_meta_size + y_size + c_meta_size + 1;
@@ -2642,14 +2640,22 @@ int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
         case GBM_FORMAT_NV12_ENCODEABLE: //Same as YCbCr_420_SP_VENUS
              get_yuv_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                    YUV_420_SP_BPP, buf_lyt);
+             buf_lyt->num_planes = 2;
+             break;
+        case GBM_FORMAT_UYVY:
+             get_yuv_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
+                                   YUV_422_SP_BPP, buf_lyt);
+             buf_lyt->num_planes = 1;
              break;
         case GBM_FORMAT_YCbCr_420_TP10_UBWC:
              get_yuv_ubwc_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                         COLOR_FMT_NV12_BPP10_UBWC, buf_lyt);
+             buf_lyt->num_planes = 2;
              break;
         case GBM_FORMAT_YCbCr_420_P010_UBWC:
              get_yuv_ubwc_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                         COLOR_FMT_P010_UBWC, buf_lyt);
+             buf_lyt->num_planes = 2;
              break;
         default:
              res = GBM_ERROR_UNSUPPORTED;
@@ -2762,14 +2768,22 @@ int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
             case GBM_FORMAT_NV12_ENCODEABLE: //Same as YCbCr_420_SP_VENUS
                  get_yuv_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                        YUV_420_SP_BPP, buf_lyt);
+                 buf_lyt->num_planes = 2;
+                 break;
+            case GBM_FORMAT_UYVY:
+                 get_yuv_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
+                                       YUV_422_SP_BPP, buf_lyt);
+                 buf_lyt->num_planes = 1;
                  break;
             case GBM_FORMAT_YCbCr_420_TP10_UBWC:
                  get_yuv_ubwc_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                             COLOR_FMT_NV12_BPP10_UBWC, buf_lyt);
+                 buf_lyt->num_planes = 2;
                  break;
             case GBM_FORMAT_YCbCr_420_P010_UBWC:
                  get_yuv_ubwc_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                             COLOR_FMT_P010_UBWC, buf_lyt);
+                 buf_lyt->num_planes = 2;
                  break;
             default:
                  res = GBM_ERROR_UNSUPPORTED;
