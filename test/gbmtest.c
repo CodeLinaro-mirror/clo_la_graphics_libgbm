@@ -1637,7 +1637,7 @@ static int test_import_fd()
     struct gbm_bo *bo1, *bo2;
     char *data1, *data2;
     struct gbm_import_fd_data buf_data;
-    uint32_t bo_size;
+    size_t bo_size;
     uint32_t ret=GBM_ERROR_NONE;
 
     bo1 = gbm_bo_create(gbm, 1024, 1024, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING);
@@ -1685,7 +1685,7 @@ static int test_import_gbm_buf()
     struct gbm_bo *bo1, *bo2;
     char *data1, *data2;
     struct gbm_buf_info buf_info;
-    uint32_t bo_size;
+    size_t bo_size;
     uint32_t ret=GBM_ERROR_NONE;
 
     bo1 = gbm_bo_create(gbm, 1024, 1024, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING);
@@ -1734,7 +1734,7 @@ static int test_import_wl_buffer()
     char *data1, *data2;
     struct wl_resource resource;
     static struct gbm_buf_info buf_info;
-    uint32_t bo_size;
+    size_t bo_size;
     uint32_t ret=GBM_ERROR_NONE;
 
     resource.data=&buf_info;
