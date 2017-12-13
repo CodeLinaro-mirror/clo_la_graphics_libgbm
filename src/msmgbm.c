@@ -31,6 +31,7 @@
 #include <wayland-server.h>
 #endif
 #define DRM_DEVICE_NAME "/dev/dri/card0"
+#define RENDER_DEVICE_NAME "/dev/dri/renderD128"
 #define DRM_MODULE_NAME "msm_drm"
 #define ION_DEVICE_NAME "/dev/ion"
 #define YUV_420_SP_BPP  1
@@ -2187,6 +2188,13 @@ int msmgbm_perform(int operation, ... )
             {
                 char *drm_dev_name = va_arg(args,char *);
                 strcpy(drm_dev_name, DRM_DEVICE_NAME);
+                res = GBM_ERROR_NONE;
+            }
+            break;
+        case GBM_PERFORM_GET_RENDER_DEVICE_NAME:
+            {
+                char *render_dev_name = va_arg(args,char *);
+                strcpy(render_dev_name, RENDER_DEVICE_NAME);
                 res = GBM_ERROR_NONE;
             }
             break;

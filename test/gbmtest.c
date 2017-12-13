@@ -1909,6 +1909,25 @@ static int test_multi_create_device(void)
     return 1;
 
 }
+
+static int test_device_names(void)
+{
+    static const char drm_device_name[] = "/dev/dri/card0";
+    static const char render_device_name[] = "/dev/dri/renderD128";
+    static char device_name[100];
+    int dev_ret;
+
+    gbm_perform(GBM_PERFORM_GET_DRM_DEVICE_NAME, device_name);
+    dev_ret = strcmp(device_name, drm_device_name);
+    CHECK( (dev_ret == 0) );
+
+    gbm_perform(GBM_PERFORM_GET_RENDER_DEVICE_NAME, device_name);
+    dev_ret = strcmp(device_name, render_device_name);
+    CHECK( (dev_ret == 0) );
+
+    return 1;
+}
+
 int gbm_test_help() {
   printf("Please Enter Test No:\n");
   printf("1 for Create/Destroy GBM device\n");
@@ -1931,6 +1950,7 @@ int gbm_test_help() {
   printf("18 Test UBWC status on Surface\n");
   printf("19 Validate gbm_buf_info from wl_resource\n");
   printf("20 Test Colorspace metadata operations on BO\n");
+  printf("22 Test Device names returned by gbm_perform call\n");
   return 0;
 }
 int main(int argc, char *argv[])
@@ -2032,6 +2052,11 @@ int main(int argc, char *argv[])
             result &= test_validate_colorspace();
             result &= test_destroy();
             break;
+        case 22:
+            result &= test_init();
+            result &= test_device_names();
+            result &= test_destroy();
+        break;
         default:
             gbm_test_help();
             return 0;
