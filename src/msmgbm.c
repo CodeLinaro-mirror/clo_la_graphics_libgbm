@@ -2782,36 +2782,7 @@ int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt)
     }
     else
     {
-        switch(gbo->format){
-           //Semiplanar
-            case GBM_FORMAT_YCbCr_420_SP:
-            case GBM_FORMAT_YCrCb_420_SP:
-            case GBM_FORMAT_YCbCr_420_SP_VENUS:
-            case GBM_FORMAT_NV12:
-            case GBM_FORMAT_NV12_ENCODEABLE: //Same as YCbCr_420_SP_VENUS
-                 get_yuv_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
-                                       YUV_420_SP_BPP, buf_lyt);
-                 buf_lyt->num_planes = 2;
-                 break;
-            case GBM_FORMAT_UYVY:
-                 get_yuv_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
-                                       YUV_422_SP_BPP, buf_lyt);
-                 buf_lyt->num_planes = 1;
-                 break;
-            case GBM_FORMAT_YCbCr_420_TP10_UBWC:
-                 get_yuv_ubwc_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
-                                            COLOR_FMT_NV12_BPP10_UBWC, buf_lyt);
-                 buf_lyt->num_planes = 2;
-                 break;
-            case GBM_FORMAT_YCbCr_420_P010_UBWC:
-                 get_yuv_ubwc_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
-                                            COLOR_FMT_P010_UBWC, buf_lyt);
-                 buf_lyt->num_planes = 2;
-                 break;
-            default:
-                 res = GBM_ERROR_UNSUPPORTED;
-                 break;
-        }
+        res = msmgbm_yuv_plane_info(gbo, buf_lyt);
     }
     return res;
 }
