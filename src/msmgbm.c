@@ -86,7 +86,7 @@ static inline void lock_destroy(void)
 //ION Helper Functions
 int ion_open(void)
 {
-    int fd = open("/dev/ion", O_RDWR);
+    int fd = open("/dev/ion", O_RDONLY);
     if (fd < 0)
         LOG(LOG_ERR, "open /dev/ion failed!\n %s\n",strerror(errno));
     return fd;
