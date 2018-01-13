@@ -509,8 +509,10 @@ void platform_wrap::get_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int 
     case GBM_FORMAT_YCrCb_422_SP:
     case GBM_FORMAT_YCbCr_422_I:
     case GBM_FORMAT_YCrCb_422_I:
-    case GBM_FORMAT_UYVY:
       *alignedw = ALIGN(width, 16);
+      break;
+    case GBM_FORMAT_UYVY:
+      *alignedw = ALIGN(width, 32);
       break;
     case GBM_FORMAT_YCbCr_420_SP_VENUS:
     case GBM_FORMAT_NV12_ENCODEABLE:
