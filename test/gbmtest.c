@@ -431,7 +431,9 @@ static int test_bo_write(int flag)
 
     struct gbm_bo *imp_bo=NULL;
 
-
+    /* create log directory and any parent directory as required
+     * no error if directory alredy exist */
+    system("mkdir -p /data/misc/display");
     fd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
     CHECK(fd >= 0);
 
