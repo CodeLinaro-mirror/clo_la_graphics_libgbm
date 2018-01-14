@@ -1870,38 +1870,31 @@ static int test_multi_create_device(void)
     backend_name = gbm_device_get_backend_name(gbm2);
     CHECK(backend_name);
 
-    for(i=0;i<10;i++)
-    {
-
-        //Testing Device Magic Authentication
-        ret=gbm_perform(GBM_PERFORM_GET_DRM_DEVICE_MAGIC,gbm1,&mgc_id);
-        if(ret==GBM_ERROR_NONE)
-            printf("Get DRM Magic ID Success Magic ID=%u\n",mgc_id);
-        else {
-            printf("Get DRM Magic ID Failed\n");
-            return 0;
-        }
-
-        //Testing Device Magic Authentication
-        ret=gbm_perform(GBM_PERFORM_VALIDATE_DEVICE,gbm1);
-        if(ret==GBM_ERROR_NONE)
-            printf("Validate GBM Magic ID Success=%u\n",mgc_id);
-        else {
-            printf("Validate GBM Magic ID Failed\n");
-            return 0;
-        }
-
-
-        ret=gbm_perform(GBM_PERFORM_AUTH_DRM_DEVICE_MAGIC,gbm1,mgc_id);
-        if(ret==GBM_ERROR_NONE)
-            printf("Auth DRM Magic ID Success\n");
-        else {
-            printf("Auth DRM Magic ID Failed\n");
-            return 0;
-        }
-
+    //Testing Device Magic Authentication
+    ret=gbm_perform(GBM_PERFORM_GET_DRM_DEVICE_MAGIC,gbm1,&mgc_id);
+    if(ret==GBM_ERROR_NONE)
+        printf("Get DRM Magic ID Success Magic ID=%u\n",mgc_id);
+    else {
+        printf("Get DRM Magic ID Failed\n");
+        return 0;
     }
 
+    //Testing Device Magic Authentication
+    ret=gbm_perform(GBM_PERFORM_VALIDATE_DEVICE,gbm1);
+    if(ret==GBM_ERROR_NONE)
+        printf("Validate GBM Magic ID Success=%u\n",mgc_id);
+    else {
+        printf("Validate GBM Magic ID Failed\n");
+        return 0;
+    }
+
+    ret=gbm_perform(GBM_PERFORM_AUTH_DRM_DEVICE_MAGIC,gbm1,mgc_id);
+    if(ret==GBM_ERROR_NONE)
+        printf("Auth DRM Magic ID Success\n");
+    else {
+        printf("Auth DRM Magic ID Failed\n");
+        return 0;
+    }
 
     if(gbm1==gbm2)
         printf("GBM Device for both instance is the same:\n");
