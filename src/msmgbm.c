@@ -274,6 +274,9 @@ static int GetFormatBpp(uint32_t format)
         case GBM_FORMAT_RGB565:
         case GBM_FORMAT_BGR565:
         case GBM_FORMAT_UYVY:
+        case GBM_FORMAT_VYUY:
+        case GBM_FORMAT_YUYV:
+        case GBM_FORMAT_YVYU:
             return 2;
         case GBM_FORMAT_RGB888:
             return 3;
@@ -321,6 +324,9 @@ static int IsFormatSupported(uint32_t format)
         case GBM_FORMAT_YCbCr_420_SP_VENUS:
         case GBM_FORMAT_NV12_ENCODEABLE:
         case GBM_FORMAT_UYVY:
+        case GBM_FORMAT_VYUY:
+        case GBM_FORMAT_YUYV:
+        case GBM_FORMAT_YVYU:
         case GBM_FORMAT_NV12:
         case GBM_FORMAT_ABGR2101010:
         case GBM_FORMAT_YCbCr_420_TP10_UBWC:
@@ -2749,6 +2755,9 @@ int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt){
                  buf_lyt->num_planes = 2;
                  break;
             case GBM_FORMAT_UYVY:
+            case GBM_FORMAT_VYUY:
+            case GBM_FORMAT_YUYV:
+            case GBM_FORMAT_YVYU:
                  get_yuv_sp_plane_info(gbo->aligned_width, gbo->aligned_height,
                                        YUV_422_SP_BPP, buf_lyt);
                  buf_lyt->num_planes = 1;
