@@ -366,7 +366,7 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
         case GBM_FORMAT_NV12_ENCODEABLE:
         case GBM_FORMAT_NV12:
             size = VENUS_BUFFER_SIZE(COLOR_FMT_NV12, width, height);
-            LOG(LOG_INFO," VENUS_BUF_SIZE=%u, computed for Width=%u, Height=%u\n",
+            LOG(LOG_DBG," VENUS_BUF_SIZE=%u, computed for Width=%u, Height=%u\n",
                                   size, width, height);
             break;
         case GBM_FORMAT_YCrCb_420_SP_VENUS:
@@ -377,7 +377,7 @@ unsigned int platform_wrap::get_size(int format, int width, int height, int usag
             //*aligned_w = (VENUS_Y_STRIDE(COLOR_FMT_NV12_BPP10_UBWC, width) * 3) / 4;
             //*aligned_h = VENUS_Y_SCANLINES(COLOR_FMT_NV12_BPP10_UBWC, height);
             size = VENUS_BUFFER_SIZE(COLOR_FMT_NV12_BPP10_UBWC, width, height);
-            LOG(LOG_INFO," VENUS_BUF_SIZE=%u, computed for Width=%u, Height=%u\n",
+            LOG(LOG_DBG," VENUS_BUF_SIZE=%u, computed for Width=%u, Height=%u\n",
                                   size, width, height);
             break;
         case GBM_FORMAT_BLOB:
