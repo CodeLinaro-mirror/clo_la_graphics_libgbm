@@ -1,5 +1,5 @@
 //**************************************************************************************************
-// Copyright (c) 2017 Qualcomm Technologies, Inc.
+// Copyright (c) 2017-2018 Qualcomm Technologies, Inc.
 // All Rights Reserved.
 // Confidential and Proprietary - Qualcomm Technologies, Inc.
 //**************************************************************************************************
@@ -12,6 +12,7 @@
 #include <utility>
 #include <memory>
 #include <cstdio>
+#include <string.h>
 #include "gbm_priv.h"
 #include "msmgbm.h"
 
@@ -34,9 +35,10 @@ class msmgbm_mapper {
       int ref_count=0;
       void *cpuaddr = NULL;
       void *mt_cpuaddr = NULL;
+      struct msmgbm_iova_info iova_info[GBM_CLIENT_TYPE_MAX];
 
       explicit msmgbm_buffer(int fd, int mtadta_fd, uint32_t wdth, uint32_t hght, uint32_t fmt,
-                                 void *cpu_addr, void *mt_cpu_addr):
+                         void *cpu_addr, void *mt_cpu_addr, struct msmgbm_iova_info *iova_info):
           ion_fd(fd),
           ion_metadata_fd(mtadta_fd),
           width(wdth),
@@ -44,6 +46,7 @@ class msmgbm_mapper {
           format(fmt),
           cpuaddr(cpu_addr),
           mt_cpuaddr(mt_cpu_addr) {
+              memcpy(&this->iova_info, iova_info, sizeof(this->iova_info));
           }
 
       void IncRef() {++ref_count;}

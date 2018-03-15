@@ -1,5 +1,5 @@
 //**************************************************************************************************
-// Copyright (c) 2017 Qualcomm Technologies, Inc.
+// Copyright (c) 2017-2018 Qualcomm Technologies, Inc.
 // All Rights Reserved.
 // Confidential and Proprietary - Qualcomm Technologies, Inc.
 //**************************************************************************************************
@@ -100,6 +100,7 @@ struct msmgbm_device {
    uint32_t magic;
    int fd;  /* device fd */
    int iondev_fd;  /* ION device fd */
+   struct gbm_callback_funcs funcs;
 };
 
 struct msmgbm_surface {
@@ -153,6 +154,12 @@ struct gbm_buf_resource {
   uint32_t magic;
 };
 
+struct msmgbm_iova_info {
+   uint64_t iova;     /* gbm bo io virtual address */
+   void* cb_data;     /* the private data of GBM client */
+   uint32_t cb_size;  /* size of the above data */
+};
+
 /**
  * The gbm buffer data object related
  * information stored in hashmap
@@ -160,6 +167,7 @@ struct gbm_buf_resource {
 struct msmgbm_private_info {
    void* cpuaddr;           /* gbm bo cpu address */
    void* mt_cpuaddr;        /* gbm bo meta data address */
+   struct msmgbm_iova_info iova_info[GBM_CLIENT_TYPE_MAX]; /* io virtual address information */
 };
 
 /*

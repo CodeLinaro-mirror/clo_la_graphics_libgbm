@@ -581,7 +581,7 @@ bool platform_wrap::is_ubwc_enbld(int format, int prod_usage,
                               int cons_usage) {
     // debug flag to disable UBWC (useful for troubleshooting)
     if (g_ubwc_disable) {
-        LOG(LOG_INFO,"UBWC feature is disabled\n");
+        LOG(LOG_DBG,"UBWC feature is disabled\n");
         return false;
     }
 

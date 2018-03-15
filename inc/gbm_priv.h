@@ -1,5 +1,5 @@
 //**************************************************************************************************
-// Copyright (c) 2017 Qualcomm Technologies, Inc.
+// Copyright (c) 2017-2018 Qualcomm Technologies, Inc.
 // All Rights Reserved.
 // Confidential and Proprietary - Qualcomm Technologies, Inc.
 //**************************************************************************************************
@@ -204,6 +204,13 @@ extern "C" {
                                                                  wl_resource */
 
 #define GBM_PERFORM_GET_RENDER_DEVICE_NAME          0x36 /* Get render node for user */
+
+#define GBM_PERFORM_SET_CALLBACK                    0x37 /* Set the callback for user */
+
+#define GBM_PERFORM_SET_IO_VA_FOR_BO             0x38 /* Set IO virtual addr */
+
+#define GBM_PERFORM_GET_IO_VA_FOR_BO             0x39 /* Query IO virtual addr */
+
 /**
  * Error representation for GBM  API's
  *
@@ -378,6 +385,11 @@ extern "C" {
 
 /* Maximum count of planes for given frame buffer*/
 #define MAX_NUM_OF_PLANES        5
+
+typedef enum gbm_client_type_t {
+    GBM_CLIENT_TYPE_GPU = 0,
+    GBM_CLIENT_TYPE_MAX
+} gbm_client_type;
 
 /**
  * The generic_buf_layout structure is used with any pixel format that can be
@@ -557,6 +569,10 @@ struct gbm_backendpriv{
    struct gbm_device *(*create_device)(int fd);
 };
 
+struct gbm_callback_funcs {
+    uint32_t size;
+    int (*iova_unmap)(void *data, uint32_t data_size);
+};
 
 /**
  * gbm backend interface .

@@ -210,15 +210,19 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(bo);
     struct ion_handle_data handle_data;
     struct drm_gem_close gem_close;
-
     int ret = 0;
 
     if(NULL != msm_gbm_bo){
+        struct gbm_buf_info temp_buf_info;
+        struct msmgbm_private_info gbo_private_info = { 0 };
 
         LOG(LOG_DBG,"\nmsm_gbm_bo->cpuaddr=0x%x\n msm_gbm_bo->mt_cpuaddr=0x%x\n",
                                 msm_gbm_bo->cpuaddr, msm_gbm_bo->mt_cpuaddr);
 
         LOG(LOG_DBG,"Destroy called for fd=%d",bo->ion_fd);
+        lock();
+        ret = search_hashmap(bo->ion_fd, &temp_buf_info, &gbo_private_info);
+        unlock();
 
          //Delete the Map entries if any
         lock();
@@ -231,7 +235,12 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
              */
             if((msm_gbm_bo->cpuaddr != NULL)||(msm_gbm_bo->mt_cpuaddr != NULL))
                 ret = msmgbm_bo_cpu_unmap(bo);
-            LOG(LOG_DBG,"Currently closing fd=%d\n",bo->ion_fd);
+
+            for (int i = 0; i < GBM_CLIENT_TYPE_MAX; i++) {
+                msmgbm_bo_iova_unmap(bo, i, &gbo_private_info);
+            }
+
+            LOG(LOG_INFO,"Currently closing fd(%d)\n",bo->ion_fd);
 
             /*
              * Close the fd's for both BO and Metadata
@@ -1833,18 +1842,91 @@ int msmgbm_bo_cpu_unmap(struct gbm_bo *bo)
     }
 }
 
-//$ how to go about the same
-void* msmgbm_bo_gpu_map(struct gbm_bo *bo)
+int msmgbm_bo_set_iova(struct gbm_bo *bo, gbm_client_type client,
+        uint64_t iova, void* cb_data, uint32_t cb_size)
 {
-    /* John --  This piece of the code needs to go through UHAB to get GPU address */
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(bo);
-    return GBM_ERROR_UNSUPPORTED;
+    struct msmgbm_device* msm_gbm_dev = msm_gbm_bo->device;
+    struct gbm_buf_info temp_buf_info;
+    struct msmgbm_private_info gbo_private_info = { 0 };
+    int ret = GBM_ERROR_NONE;
+
+    lock();
+    ret = search_hashmap(bo->ion_fd, &temp_buf_info, &gbo_private_info);
+    unlock();
+
+    if (ret != GBM_ERROR_NONE) {
+        LOG(LOG_ERR,"%s: invalid param, fd(%d)\n", __func__, bo->ion_fd);
+        return 0;
+    }
+
+    if (gbo_private_info.iova_info[client].iova == iova)
+        return GBM_ERROR_NONE;
+
+    LOG(LOG_DBG, "%s: fd(%d), iova(0x%llx)\n", __func__, bo->ion_fd, iova);
+
+    if (msm_gbm_dev->funcs.iova_unmap == NULL) {
+        LOG(LOG_ERR,"%s: iova_unmap function is NULL\n", __func__);
+        return GBM_ERROR_UNDEFINED;
+    }
+
+    if (gbo_private_info.iova_info[client].iova != 0 &&
+      gbo_private_info.iova_info[client].iova != iova) {
+        ret = msm_gbm_dev->funcs.iova_unmap(gbo_private_info.iova_info[client].cb_data,
+                                            gbo_private_info.iova_info[client].cb_size);
+        if(ret != GBM_ERROR_NONE) {
+            LOG(LOG_ERR,"%s: iova unmap failed, fd(%d)\n", __func__, bo->ion_fd);
+            return ret;
+        }
+    }
+
+    if (gbo_private_info.iova_info[client].cb_data) {
+        free(gbo_private_info.iova_info[client].cb_data);
+    }
+
+    gbo_private_info.iova_info[client].iova = iova;
+    gbo_private_info.iova_info[client].cb_size = cb_size;
+    gbo_private_info.iova_info[client].cb_data = calloc(1, cb_size);
+    memcpy(gbo_private_info.iova_info[client].cb_data, cb_data, cb_size);
+
+    lock();
+    update_hashmap(bo->ion_fd, &temp_buf_info, &gbo_private_info);
+    unlock();
+
+    return GBM_ERROR_NONE;
 }
 
-int msmgbm_bo_gpu_unmap(struct gbm_bo *bo)
+int msmgbm_bo_iova_unmap(struct gbm_bo *bo, gbm_client_type client, struct msmgbm_private_info *gbo_private_info)
 {
-    // BO will be unmapped from GPU MMU after GEM CLOSE. Silent return
-    return GBM_ERROR_UNSUPPORTED;
+    struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(bo);
+    struct msmgbm_device* msm_gbm_dev = msm_gbm_bo->device;
+    int ret = GBM_ERROR_NONE;
+
+    if (gbo_private_info->iova_info[client].iova == 0) {
+        LOG(LOG_DBG, "%s: fd(%d) isn't mapped beforfe\n", __func__, bo->ion_fd);
+        return GBM_ERROR_NONE;
+    }
+
+    if (msm_gbm_dev->funcs.iova_unmap == NULL) {
+        LOG(LOG_ERR,"%s: iova_unmap function is NULL\n", __func__);
+        return GBM_ERROR_UNDEFINED;
+    }
+
+    LOG(LOG_DBG, "%s: fd(%d), iova(0x%llx)\n", __func__, bo->ion_fd, gbo_private_info->iova_info[client].iova);
+
+    ret = msm_gbm_dev->funcs.iova_unmap(gbo_private_info->iova_info[client].cb_data,
+                                        gbo_private_info->iova_info[client].cb_size);
+    if(ret) {
+        LOG(LOG_ERR,"%s: gpu unmap failed, fd(%d)\n", __func__, bo->ion_fd);
+        return 0;
+    }
+
+    free(gbo_private_info->iova_info[client].cb_data);
+    gbo_private_info->iova_info[client].cb_data = NULL;
+    gbo_private_info->iova_info[client].cb_size = 0;
+    gbo_private_info->iova_info[client].iova = 0;
+
+    return GBM_ERROR_NONE;
 }
 
 static inline
@@ -2428,6 +2510,56 @@ int msmgbm_perform(int operation, ... )
                         buffer_info->format = buf_resource->buffer_info->format;
                         res = GBM_ERROR_NONE;
                     }
+                }
+            }
+            break;
+        case GBM_PERFORM_GET_IO_VA_FOR_BO:
+            {
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                uint32_t client = va_arg(args, uint32_t);
+                uint64_t *iova = va_arg(args,uint64_t *);
+                struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
+
+                if(msm_gbm_bo != NULL) {
+                    struct gbm_buf_info temp_buf_info;
+                    struct msmgbm_private_info gbo_private_info = { 0 };
+
+                    lock();
+                    search_hashmap(gbo->ion_fd, &temp_buf_info, &gbo_private_info);
+                    unlock();
+
+                    *iova = gbo_private_info.iova_info[client].iova;
+                    res = GBM_ERROR_NONE;
+                }
+                else
+                    res = GBM_ERROR_BAD_VALUE;
+            }
+            break;
+        case GBM_PERFORM_SET_IO_VA_FOR_BO:
+            {
+                struct gbm_bo *gbo = va_arg(args, struct gbm_bo *);
+                uint32_t client = va_arg(args, uint32_t);
+                uint64_t iova = va_arg(args,uint64_t);
+                void* cb_data = va_arg(args, void*);
+                uint32_t cb_size = va_arg(args, uint32_t);
+                struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
+
+                msmgbm_bo_set_iova(gbo, client, iova, cb_data, cb_size);
+                res = GBM_ERROR_NONE;
+            }
+            break;
+         case GBM_PERFORM_SET_CALLBACK:
+            {
+                struct gbm_device *gbm_dev = va_arg(args, struct gbm_device *);
+                struct gbm_callback_funcs *funcs = va_arg(args, struct gbm_callback_funcs *);
+                struct msmgbm_device *msm_dev = to_msmgbm_device(gbm_dev);
+
+                if (funcs->size > sizeof(struct gbm_callback_funcs)) {
+                    LOG(LOG_ERR,"gbm is too old\n");
+                    res = GBM_ERROR_UNSUPPORTED;
+                } else {
+                    memcpy(&msm_dev->funcs, funcs, funcs->size);
+                    res = GBM_ERROR_NONE;
                 }
             }
             break;

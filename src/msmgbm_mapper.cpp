@@ -1,5 +1,5 @@
 //**************************************************************************************************
-// Copyright (c) 2017 Qualcomm Technologies, Inc.
+// Copyright (c) 2017-2018 Qualcomm Technologies, Inc.
 // All Rights Reserved.
 // Confidential and Proprietary - Qualcomm Technologies, Inc.
 //**************************************************************************************************
@@ -146,7 +146,8 @@ void msmgbm_mapper::register_to_map(int fd,      struct gbm_buf_info * gbm_buf,
                                                  struct msmgbm_private_info *gbo_private_info) {
   auto buffer = std::make_shared<msmgbm_buffer>(fd,gbm_buf->metadata_fd,
                                   gbm_buf->width,gbm_buf->height,gbm_buf->format,
-                                  gbo_private_info->cpuaddr, gbo_private_info->mt_cpuaddr);
+                                  gbo_private_info->cpuaddr, gbo_private_info->mt_cpuaddr,
+                                  gbo_private_info->iova_info);
   gbm_buf_map_.emplace(std::make_pair(fd, buffer));
 }
 
@@ -167,6 +168,9 @@ int msmgbm_mapper::search_map(int fd, struct gbm_buf_info *buf_info,
     buf_info->format=it->second->format;
     gbo_private_info->cpuaddr = it->second->cpuaddr;
     gbo_private_info->mt_cpuaddr = it->second->mt_cpuaddr;
+    memcpy(&gbo_private_info->iova_info,
+            &it->second->iova_info,
+            sizeof(gbo_private_info->iova_info));
     return 1;
   } else {
     return 0;
@@ -190,6 +194,9 @@ int msmgbm_mapper::update_map(int fd, struct gbm_buf_info *buf_info,
     it->second->format=buf_info->format;
     it->second->cpuaddr=gbo_private_info->cpuaddr;
     it->second->mt_cpuaddr=gbo_private_info->mt_cpuaddr;
+    memcpy(&it->second->iova_info,
+            &gbo_private_info->iova_info,
+            sizeof(gbo_private_info->iova_info));
     return 1;
   } else {
     return 0;
@@ -217,6 +224,7 @@ void msmgbm_mapper::map_dump(void) {
     printf("----format          = %u\n",buf->format);
     printf("----cpuaddr         = %p\n",buf->cpuaddr);
     printf("----mt_cpuaddr      = %p\n",buf->mt_cpuaddr);
+    printf("----gpuaddr         = 0x%llx\n",buf->iova_info[GBM_CLIENT_TYPE_GPU].iova);
     printf("---------------------------------\n");
   }
   printf("Total no.of entries=%d\n",count-1);
