@@ -15,7 +15,11 @@
 #define ALIGN(x, align) (((x) + ((align)-1)) & ~((align)-1))
 #define ASTC_BLOCK_SIZE 16
 
+#ifdef USE_HAB
+bool g_ubwc_disable = true;
+#else
 bool g_ubwc_disable = false;
+#endif
 
 namespace msm_gbm {
 
