@@ -163,10 +163,10 @@ msmgbm_bo_write(struct gbm_bo *bo, const void *buf, size_t count)
                      return -1;
                 }
                 mappedNow =1;
+            } else {
+                //Write to BO
+                memcpy(msm_gbm_bo->cpuaddr, buf, count);
             }
-            //Write to BO
-            memcpy(msm_gbm_bo->cpuaddr, buf, count);
-
             if(mappedNow){ //Unmap BO, if we mapped it.
                 msmgbm_bo_cpu_unmap(bo);
             }
@@ -1538,17 +1538,14 @@ msmgbm_device_destroy(struct gbm_device *gbm)
 
     lock_destroy();
 
-    //Close the ion device fd
-    if(msm_dev->iondev_fd > 0)
-        close(msm_dev->iondev_fd);
-
     if(msm_dev != NULL){
+        //Close the ion device fd
+        if(msm_dev->iondev_fd > 0)
+            close(msm_dev->iondev_fd);
         free(msm_dev);
         msm_dev = NULL;
-    }
-    else {
-
-         LOG(LOG_ERR,"NULL or Invalid device pointer\n");
+    } else {
+        LOG(LOG_ERR,"NULL or Invalid device pointer\n");
     }
     return;
 }
@@ -1758,8 +1755,10 @@ void* msmgbm_bo_meta_map(struct gbm_bo *bo)
             mt_cpuaddr = msm_gbm_bo->mt_cpuaddr;
         } else {
             LOG(LOG_INFO, "This is not optimized path: %s,%d\n", __func__, __LINE__);
-            mt_size = query_metadata_size();
-            mt_cpuaddr = msmgbm_cpu_map_metafd(bo->ion_metadata_fd, mt_size);
+            //mt_size = query_metadata_size();
+            //mt_cpuaddr = msmgbm_cpu_map_metafd(bo->ion_metadata_fd, mt_size);
+            /*if msm_gbm_bo is null, bo is null */
+            mt_cpuaddr = NULL;
         }
 
         return mt_cpuaddr;
@@ -2380,11 +2379,16 @@ int msmgbm_perform(int operation, ... )
                 struct gbm_buf_resource *buf_resource;
 
                 buf_resource = (struct gbm_buf_resource *)calloc(1, sizeof(struct gbm_buf_resource));
-                buf_resource->buffer_info = buffer_info;
-                buf_resource->magic = 0x1;
-                wl_resource_set_user_data(resource, (void *)buf_resource);
+                if(buf_resource == NULL) {
+                   LOG(LOG_ERR,"calloc fail\n");
+                   res = GBM_ERROR_UNDEFINED;
+                } else {
+                   buf_resource->buffer_info = buffer_info;
+                   buf_resource->magic = 0x1;
+                   wl_resource_set_user_data(resource, (void *)buf_resource);
 
-                res = GBM_ERROR_NONE;
+                   res = GBM_ERROR_NONE;
+                }
             }
             break;
         case GBM_PERFORM_GET_GBM_BUF_INFO_FROM_WL_RESOURCE:
@@ -2480,8 +2484,11 @@ int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param) {
     data = (struct meta_data_t *)base;
 
     // If parameter is NULL reset the specific MetaData Key
-    if (!param)
+    if(!param) {
+       LOG(LOG_ERR," param is null\n");
        data->operation &= ~paramType;
+       return GBM_ERROR_BAD_VALUE;
+    }
 
     data->operation |= paramType;
 
@@ -2896,12 +2903,12 @@ int msmgbm_bo_dump(struct gbm_bo * gbo)
 {
     FILE *fptr = NULL;
     static int count = 1;
-    const char file_nme[100] = "/data/misc/display/gbm_dump";
+    const char file_nme[150] = "/data/misc/display/gbm_dump";
     struct msmgbm_bo *msm_gbm_bo = to_msmgbm_bo(gbo);
     int mappedNow = 0;
     size_t size = gbo->size;
     int ret = GBM_ERROR_NONE;
-    char tmp_str[50];
+    char tmp_str[100];
     long long int time_usec;
     uint32_t width = gbo->width;
     uint32_t height = gbo->height;
@@ -2913,7 +2920,7 @@ int msmgbm_bo_dump(struct gbm_bo * gbo)
     get_time_in_usec(&time_usec);
 
     //sprintf(tmp_str, "%d", count++);
-    sprintf(tmp_str, "__%d_%d_%d_%d_%d_%lld", getpid(),ion_fd,width,height,format,time_usec);
+    snprintf(tmp_str, sizeof(tmp_str), "__%d_%d_%d_%d_%d_%lld", getpid(),ion_fd,width,height,format,time_usec);
     strcat(file_nme,tmp_str);
     strcat(file_nme,".dat");
 
@@ -2933,16 +2940,15 @@ int msmgbm_bo_dump(struct gbm_bo * gbo)
              return GBM_ERROR_BAD_HANDLE;
         }
         mappedNow =1;
+    } else {
+        //Read from BO and write to file
+        ret = fwrite(msm_gbm_bo->cpuaddr, 1, size, fptr);
+        if(ret != size) {
+             LOG(LOG_ERR,"File write size mismatch i/p=%d o/p=%d\n %s\n",size,ret,strerror(errno));
+             ret = GBM_ERROR_BAD_VALUE;
+        } else
+             ret = GBM_ERROR_NONE;
     }
-
-    //Read from BO and write to file
-    ret = fwrite(msm_gbm_bo->cpuaddr, 1, size, fptr);
-    if(ret != size)
-    {
-        LOG(LOG_ERR,"File write size mismatch i/p=%d o/p=%d\n %s\n",size,ret,strerror(errno));
-        ret = GBM_ERROR_BAD_VALUE;
-    }else
-        ret = GBM_ERROR_NONE;
 
     if(mappedNow){ //Unmap BO, if we mapped it.
         msmgbm_bo_cpu_unmap(gbo);

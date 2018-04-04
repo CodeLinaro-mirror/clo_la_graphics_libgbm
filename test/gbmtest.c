@@ -136,6 +136,11 @@ static int test_reinit()
 
     //Allocate a buffer
     buf=malloc(size);
+    if(buf == NULL) {
+       close(fd);
+       printf(" test_reinit(): malloc fail\n");
+       return 0;
+    }
 
     //Write to the buffer
     for(i=0,j=0;i<size;i++,j++)
@@ -268,6 +273,11 @@ static int test_metadata()
 
     //Allocate a buffer
     buf=malloc(size);
+    if(buf == NULL) {
+       close(fd);
+       printf(" test_metadata(): malloc fail\n");
+       return 0;
+    }
 
     //Write to the buffer
     for(i=0,j=0;i<size;i++,j++)
@@ -439,6 +449,11 @@ static int test_bo_write(int flag)
 
     //Allocate a buffer
     buf=malloc(size);
+    if(buf == NULL) {
+       close(fd);
+       printf(" test_bo_write(): malloc fail\n");
+       return 0;
+    }
 
     //Write to the buffer
     for(i=0,j=0;i<size;i++,j++)
@@ -644,6 +659,11 @@ static int test_bo_write_secure(int flag)
 
     //Allocate a buffer
     buf=malloc(size);
+    if(buf == NULL) {
+       close(fd);
+       printf(" test_bo_write_secure(): malloc fail\n");
+       return 0;
+    }
 
     //Write to the buffer
     for(i=0,j=0;i<size;i++,j++)
@@ -941,6 +961,10 @@ static int test_get_ubwc_status()
         num_tests++;
 
     test_result_buf = buf = (char *) malloc(num_tests * (sizeof(struct gbm_image_format_list) + 5));
+    if(buf == NULL) {
+       printf(" test_get_ubwc_status(): malloc fail\n");
+       return 0;
+    }
     memset(buf, '\0', (num_tests * (sizeof(struct gbm_image_format_list) + 5)));
 
     sprintf(buf, "%stest_get_ubwc_status results:\n", buf);
@@ -1184,6 +1208,10 @@ static int test_surface_create_destroy()
 
             //Allocate a buffer
             buf=malloc(bo_size);
+            if(buf == NULL) {
+               printf("test_surface_create_destroy(): malloc fail\n");
+               goto fail_end;
+            }
             for(k=0;k<bo_size;k++,j++)
                 buf[k]=j;
 
@@ -1294,6 +1322,10 @@ static int test_surface_ubwc_status()
       num_tests++;
 
   test_result_buf = buf = (char *) malloc(num_tests * (sizeof(struct gbm_image_format_list) + 5));
+  if(buf == NULL) {
+     printf(" test_surface_ubwc_status(): malloc fail\n");
+     return 0;
+  }
   memset(buf, '\0', (num_tests * (sizeof(struct gbm_image_format_list) + 5)));
 
   sprintf(buf, "%stest_surface_ubwc_status results:\n", buf);
@@ -1350,6 +1382,10 @@ static int test_validate_gbmbuf_wlresource()
     unsigned int gbm_ret;
 
     bo = gbm_bo_create(gbm, 1024, 1024, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING);
+    if(bo == NULL) {
+       printf("test_validate_gbmbuf_wlresource(): bo create fail\n");
+       return 0;
+    }
 
     buffer_info.width = bo->width;
     buffer_info.height = bo->height;
@@ -1643,6 +1679,10 @@ static int test_import_fd()
     uint32_t ret=GBM_ERROR_NONE;
 
     bo1 = gbm_bo_create(gbm, 1024, 1024, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING);
+    if(bo1 == NULL) {
+       printf("test_import_fd(): bo create fail\n");
+       return 0;
+    }
 
     buf_data.fd=bo1->ion_fd;
     buf_data.height=1024;
@@ -1691,6 +1731,10 @@ static int test_import_gbm_buf()
     uint32_t ret=GBM_ERROR_NONE;
 
     bo1 = gbm_bo_create(gbm, 1024, 1024, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING);
+    if(bo1 == NULL) {
+       printf("test_import_gbm_buf(): bo create fail\n");
+       return 0;
+    }
 
     buf_info.fd=bo1->ion_fd;
     buf_info.metadata_fd=bo1->ion_metadata_fd;
@@ -1742,6 +1786,10 @@ static int test_import_wl_buffer()
     resource.data=&buf_info;
 
     bo1 = gbm_bo_create(gbm, 1024, 1024, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING);
+    if(bo1 == NULL) {
+       printf("test_import_wl_buffer(): bo create fail\n");
+       return 0;
+    }
 
     buf_info.fd=bo1->ion_fd;
     buf_info.metadata_fd=bo1->ion_metadata_fd;
