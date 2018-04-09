@@ -203,6 +203,7 @@ extern "C" {
 #define GBM_PERFORM_GET_GBM_BUF_INFO_FROM_WL_RESOURCE    0x35 /* Retrieve gbm_buf_info from
                                                                  wl_resource */
 
+#define GBM_PERFORM_GET_RENDER_DEVICE_NAME          0x36 /* Get render node for user */
 /**
  * Error representation for GBM  API's
  *
