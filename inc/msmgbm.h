@@ -1,5 +1,5 @@
 //**************************************************************************************************
-// Copyright (c) 2017 Qualcomm Technologies, Inc.
+// Copyright (c) 2017-2018 Qualcomm Technologies, Inc.
 // All Rights Reserved.
 // Confidential and Proprietary - Qualcomm Technologies, Inc.
 //**************************************************************************************************
@@ -427,6 +427,176 @@ int msmgbm_set_metadata(struct gbm_bo *gbo, int paramType,void *param);
   *
   */
 int msmgbm_get_rgb_data_address(struct gbm_bo *gbo, void **rgb_data);
+
+/** File read for debug level configuration */
+void config_dbg_lvl(void);
+
+/** dump bo info to a file
+  *
+  * \Returns GBM_ERROR values
+  */
+int msmgbm_bo_dump(struct gbm_bo * gbo);
+
+/** Get yuv plane info
+  *
+  * \Returns GBM_ERROR values
+  */
+int msmgbm_yuv_plane_info(struct gbm_bo *gbo,generic_buf_layout_t *buf_lyt);
+
+/** Get buffer layout info
+  *
+  * \Returns GBM_ERROR values
+  */
+int msmgbm_get_buf_lyout(struct gbm_bo *gbo, generic_buf_layout_t *buf_lyt);
+
+/** Get default init hdr color meta data info
+  *
+  * \Returns GBM_ERROR values
+  */
+void msmsgbm_default_init_hdr_color_info_mdata(ColorMetaData * color_mdata);
+
+/** log hdr color meta data info
+  *
+  * \Returns GBM_ERROR values
+  */
+void msmgbm_log_hdr_color_info_mdata(ColorMetaData * color_mdata);
+
+/**
+  * C wrapper function to create a cpp object of msmgbm mapper class
+  * @input param: None
+  * @return   0 : success
+  *           1 : failure
+  */
+bool msmgbm_mapper_instnce(void);
+
+/**
+  * C wrapper function to delete msmsgbm mapper object
+  * @input param: None
+  * @return     : None
+  *
+  */
+void msmgbm_mapper_deinstnce(void);
+
+/**
+  * C wrapper function to register to the hash map a gbm_buf_info indexed by an ion_fd
+  * @input param: ion_fd , gbm_buf_info object handle
+  * @return     : none
+  *
+  */
+void register_to_hashmap(int fd, struct gbm_buf_info * gbm_buf,
+                                       struct msmgbm_private_info * gbo_private_info);
+
+/**
+  * C wrapper function to search hash map using ion_fd and retrieve the gbm_buf_info
+  * @input param: ion_fd , gbm_buf_info object handle
+  * @return     : GBM error status
+  *
+  */
+int search_hashmap(int fd, struct gbm_buf_info *buf_info,
+                                struct msmgbm_private_info * gbo_private_info);
+
+/**
+  * C wrapper function to update hash map using ion_fd and retrieve the gbm_buf_info
+  * @input param: ion_fd , gbm_buf_info object handle
+  * @return     : GBM error status
+  *
+  */
+int update_hashmap(int fd, struct gbm_buf_info *buf_info,
+                                struct msmgbm_private_info * gbo_private_info);
+
+/**
+  * C wrapper function to dump hash map
+  * @input param: void
+  * @return     : none
+  *
+  */
+void dump_hashmap(void);
+
+/**
+  * C wrapper function to decrement the reference count for the valid map entry
+  * @input param: ion_fd
+  * @return     : 1 for delete map entry /0 for decremented ref count
+  *
+  */
+int decr_refcnt(int fd);
+
+/**
+  * C wrapper function to increment the reference count for the valid map entry
+  * @input param: ion_fd
+  * @return     : none
+  *
+  */
+void incr_refcnt(int fd);
+
+/**
+  * C wrapper Function to get  aligned width and height depending on the underlying GPU/Video platform
+  * @return    aligned_w
+  *            aligned_h
+  */
+void qry_aligned_wdth_hght(struct gbm_bufdesc *descriptor, unsigned int *alignedw, unsigned int *alignedh);
+
+/**
+  * C wrapper Function to query size based on format from the platform wrapper
+  * @return    size
+  *
+  */
+unsigned int qry_size(struct gbm_bufdesc *desc, unsigned int alignedw, unsigned int alignedh);
+
+/**
+  * C wrapper Function to check whether the format is UBWC or not.
+  * @params    gbm format
+  * @return    boolean 0 (non UBWC format)
+  *                    1 (UBWC format)
+  */
+bool is_valid_ubwc_format(int format);
+
+/**
+  * Function to return bytes per pixel for a given uncompressed RGB format
+  * @params    uncompressed RGB gbm format
+  * @return    bytes per pixel
+  *
+  */
+uint32_t get_bpp_for_uncmprsd_rgb_format(int format);
+
+/**
+  * Function to return bytes needed to represent UBWC RGB Metabuffer
+  * @params    RGB gbm format
+  * @return    size of UBWC RGB meta buffer
+  *
+  */
+uint32_t get_rgb_ubwc_metabuffer_size(int width, int height, int bpp);
+
+/**
+  * C wrapper Function to check whether the format is uncompressed RGB format or not.
+  * @params    gbm format
+  * @return    boolean 0 (compressed RGB format)
+  *                    1 (uncompressed RGB format)
+  */
+bool is_valid_uncmprsd_rgb_format(int format);
+
+/**
+  * C wrapper Function to delete platform wrapper object
+  * @return  : None
+  *
+  */
+void platform_wrap_deinstnce(void);
+
+/**
+  * C wrapper Function to create a cpp object of platform wrapper class
+  * @return   0 : success
+  *           1 : failure
+  */
+bool platform_wrap_instnce(void);
+
+/**
+  * Function to check whether the format is UBWC or not from the platform wrapper
+  * @params    gbm format
+  * @params    int prod_usage
+  * @params    int cons_usage
+  * @return    boolean 0 (non UBWC format)
+  *                    1 (UBWC format)
+  */
+bool is_ubwc_enabled(int format, int prod_usage, int cons_usage);
 
 #ifdef __cplusplus
 }

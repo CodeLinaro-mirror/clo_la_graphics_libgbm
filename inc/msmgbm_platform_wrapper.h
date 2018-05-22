@@ -1,5 +1,5 @@
 //**************************************************************************************************
-// Copyright (c) 2017 Qualcomm Technologies, Inc.
+// Copyright (c) 2017-2018 Qualcomm Technologies, Inc.
 // All Rights Reserved.
 // Confidential and Proprietary - Qualcomm Technologies, Inc.
 //**************************************************************************************************
@@ -154,69 +154,6 @@ class platform_wrap {
   adreno_mem_info *adreno_helper_ = NULL;
 
 };
-
-extern "C" {
-    /**
-    * C wrapper Function to get  aligned width and height depending on the underlying GPU/Video platform
-    * @return    aligned_w
-    *            aligned_h
-    */
-    void qry_aligned_wdth_hght(gbm_bufdesc *descriptor, unsigned int *alignedw, unsigned int *alignedh);
-
-    /**
-     * C wrapper Function to query size based on format from the platform wrapper
-     * @return    : size
-     *
-     */
-    unsigned int qry_size(gbm_bufdesc *desc, unsigned int alignedw, unsigned int alignedh);
-
-    /**
-    * C wrapper Function to check whether the format is UBWC or not.
-    * @params    gbm format
-    * @return    boolean 0 (non UBWC format)
-    *                    1 (UBWC format)
-    */
-    bool is_valid_ubwc_format(int format);
-
-    /**
-     * Function to return bytes per pixel for a given uncompressed RGB format
-     * @params    uncompressed RGB gbm format
-     * @return    bytes per pixel
-     *
-     */
-    uint32_t get_bpp_for_uncmprsd_rgb_format(int format);
-
-    /**
-     * Function to return bytes needed to represent UBWC RGB Metabuffer
-     * @params    RGB gbm format
-     * @return    size of UBWC RGB meta buffer
-     *
-     */
-    uint32_t get_rgb_ubwc_metabuffer_size(int width, int height, int bpp);
-
-    /**
-    * C wrapper Function to check whether the format is uncompressed RGB format or not.
-    * @params    gbm format
-    * @return    boolean 0 (compressed RGB format)
-    *                    1 (uncompressed RGB format)
-    */
-    bool is_valid_uncmprsd_rgb_format(int format);
-
-    /**
-     * C wrapper Function to delete platform wrapper object
-     * @return  : None
-     *
-     */
-    void platform_wrap_deinstnce(void);
-
-    /**
-     * C wrapper Function to create a cpp object of platform wrapper class
-     * @return   0 : success
-     *           1 : failure
-     */
-    bool platform_wrap_instnce(void);
-
-}
 
 }  // namespace msm_gbm
 
