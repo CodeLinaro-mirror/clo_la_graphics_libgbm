@@ -20,7 +20,7 @@
 #include <sys/types.h>
 #include <fcntl.h>
 #include <getopt.h>
-#include <time.h>
+#include <sys/time.h>
 #include <drm/msm_drm.h>
 #include <drm/drm.h>
 #include <linux/msm_ion.h>
