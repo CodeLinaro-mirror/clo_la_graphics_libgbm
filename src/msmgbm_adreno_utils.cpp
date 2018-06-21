@@ -178,6 +178,12 @@ ADRENOPIXELFORMAT adreno_mem_info::get_gpu_pxl_fmt(unsigned int gbm_format) {
       return ADRENO_PIXELFORMAT_R5G6B5;
     case GBM_FORMAT_UYVY:
       return ADRENO_PIXELFORMAT_UYVY;
+    case GBM_FORMAT_VYUY:
+      return ADRENO_PIXELFORMAT_VYUY;
+    case GBM_FORMAT_YUYV:
+      return ADRENO_PIXELFORMAT_YUY2;
+    case GBM_FORMAT_YVYU:
+      return ADRENO_PIXELFORMAT_YVYU;
     case GBM_FORMAT_NV12_ENCODEABLE:
       return ADRENO_PIXELFORMAT_NV12;
     case GBM_FORMAT_YCbCr_420_SP_VENUS:
