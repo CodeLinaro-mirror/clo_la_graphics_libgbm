@@ -257,7 +257,7 @@ extern "C" {
 #define GBM_FORMAT_MOD_VENDOR_QTI    0x05
 
 /* add more to the end as needed */
-#define fourcc_mod_code(vendor, val) \
+#define __gbm_fourcc_mod_code(vendor, val) \
         ((((uint32_t)GBM_FORMAT_MOD_VENDOR_## vendor) << 28) | (val & 0x0fffffffULL))
 
 
@@ -265,93 +265,93 @@ extern "C" {
  * Below is the list of Custom 4CC modes supported by libgbm
  *
  */
-#define GBM_FORMAT_RAW16                                    fourcc_mod_code(QTI, 1)
+#define GBM_FORMAT_RAW16                                    __gbm_fourcc_mod_code(QTI, 1)
 
-#define GBM_FORMAT_RAW10                                    fourcc_mod_code(QTI, 2)
+#define GBM_FORMAT_RAW10                                    __gbm_fourcc_mod_code(QTI, 2)
 
-#define GBM_FORMAT_YV12                                     fourcc_mod_code(QTI, 5)
+#define GBM_FORMAT_YV12                                     __gbm_fourcc_mod_code(QTI, 5)
 
-#define GBM_FORMAT_YCbCr_420_SP                             fourcc_mod_code(QTI, 6)
+#define GBM_FORMAT_YCbCr_420_SP                             __gbm_fourcc_mod_code(QTI, 6)
 
-#define GBM_FORMAT_YCrCb_420_SP                             fourcc_mod_code(QTI, 7)
+#define GBM_FORMAT_YCrCb_420_SP                             __gbm_fourcc_mod_code(QTI, 7)
 
-#define GBM_FORMAT_YCbCr_422_SP                             fourcc_mod_code(QTI, 8)
+#define GBM_FORMAT_YCbCr_422_SP                             __gbm_fourcc_mod_code(QTI, 8)
 
-#define GBM_FORMAT_YCrCb_422_SP                             fourcc_mod_code(QTI, 9)
+#define GBM_FORMAT_YCrCb_422_SP                             __gbm_fourcc_mod_code(QTI, 9)
 
-#define GBM_FORMAT_YCbCr_422_I                              fourcc_mod_code(QTI, 10)
+#define GBM_FORMAT_YCbCr_422_I                              __gbm_fourcc_mod_code(QTI, 10)
 
-#define GBM_FORMAT_YCrCb_422_I                              fourcc_mod_code(QTI, 11)
+#define GBM_FORMAT_YCrCb_422_I                              __gbm_fourcc_mod_code(QTI, 11)
 
-#define GBM_FORMAT_YCbCr_420_SP_VENUS                       fourcc_mod_code(QTI, 12)
+#define GBM_FORMAT_YCbCr_420_SP_VENUS                       __gbm_fourcc_mod_code(QTI, 12)
 
-#define GBM_FORMAT_NV12_ENCODEABLE                          fourcc_mod_code(QTI, 13)
+#define GBM_FORMAT_NV12_ENCODEABLE                          __gbm_fourcc_mod_code(QTI, 13)
 
-#define GBM_FORMAT_YCrCb_420_SP_VENUS                       fourcc_mod_code(QTI, 14)
+#define GBM_FORMAT_YCrCb_420_SP_VENUS                       __gbm_fourcc_mod_code(QTI, 14)
 
-#define GBM_FORMAT_NV21_ZSL                                 fourcc_mod_code(QTI, 15)
+#define GBM_FORMAT_NV21_ZSL                                 __gbm_fourcc_mod_code(QTI, 15)
 
-#define GBM_FORMAT_BLOB                                     fourcc_mod_code(QTI, 16)
+#define GBM_FORMAT_BLOB                                     __gbm_fourcc_mod_code(QTI, 16)
 
-#define GBM_FORMAT_RAW_OPAQUE                               fourcc_mod_code(QTI, 17)
+#define GBM_FORMAT_RAW_OPAQUE                               __gbm_fourcc_mod_code(QTI, 17)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_4x4_KHR             fourcc_mod_code(QTI, 18)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_4x4_KHR             __gbm_fourcc_mod_code(QTI, 18)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_5x4_KHR             fourcc_mod_code(QTI, 19)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_5x4_KHR             __gbm_fourcc_mod_code(QTI, 19)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_5x5_KHR             fourcc_mod_code(QTI, 20)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_5x5_KHR             __gbm_fourcc_mod_code(QTI, 20)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_6x5_KHR             fourcc_mod_code(QTI, 21)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_6x5_KHR             __gbm_fourcc_mod_code(QTI, 21)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_6x6_KHR             fourcc_mod_code(QTI, 22)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_6x6_KHR             __gbm_fourcc_mod_code(QTI, 22)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_8x5_KHR             fourcc_mod_code(QTI, 23)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_8x5_KHR             __gbm_fourcc_mod_code(QTI, 23)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_8x6_KHR             fourcc_mod_code(QTI, 24)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_8x6_KHR             __gbm_fourcc_mod_code(QTI, 24)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_8x8_KHR             fourcc_mod_code(QTI, 25)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_8x8_KHR             __gbm_fourcc_mod_code(QTI, 25)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_10x5_KHR            fourcc_mod_code(QTI, 26)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_10x5_KHR            __gbm_fourcc_mod_code(QTI, 26)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_10x6_KHR            fourcc_mod_code(QTI, 27)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_10x6_KHR            __gbm_fourcc_mod_code(QTI, 27)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_10x8_KHR            fourcc_mod_code(QTI, 28)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_10x8_KHR            __gbm_fourcc_mod_code(QTI, 28)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_10x10_KHR           fourcc_mod_code(QTI, 29)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_10x10_KHR           __gbm_fourcc_mod_code(QTI, 29)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_12x10_KHR           fourcc_mod_code(QTI, 30)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_12x10_KHR           __gbm_fourcc_mod_code(QTI, 30)
 
-#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_12x12_KHR           fourcc_mod_code(QTI, 31)
+#define GBM_FORMAT_COMPRESSED_RGBA_ASTC_12x12_KHR           __gbm_fourcc_mod_code(QTI, 31)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_4x4_KHR     fourcc_mod_code(QTI, 32)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_4x4_KHR     __gbm_fourcc_mod_code(QTI, 32)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_5x4_KHR     fourcc_mod_code(QTI, 33)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_5x4_KHR     __gbm_fourcc_mod_code(QTI, 33)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_5x5_KHR     fourcc_mod_code(QTI, 34)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_5x5_KHR     __gbm_fourcc_mod_code(QTI, 34)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_6x5_KHR     fourcc_mod_code(QTI, 35)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_6x5_KHR     __gbm_fourcc_mod_code(QTI, 35)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_6x6_KHR     fourcc_mod_code(QTI, 36)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_6x6_KHR     __gbm_fourcc_mod_code(QTI, 36)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_8x5_KHR     fourcc_mod_code(QTI, 37)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_8x5_KHR     __gbm_fourcc_mod_code(QTI, 37)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_8x6_KHR     fourcc_mod_code(QTI, 38)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_8x6_KHR     __gbm_fourcc_mod_code(QTI, 38)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_8x8_KHR     fourcc_mod_code(QTI, 39)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_8x8_KHR     __gbm_fourcc_mod_code(QTI, 39)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_10x5_KHR    fourcc_mod_code(QTI, 40)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_10x5_KHR    __gbm_fourcc_mod_code(QTI, 40)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_10x6_KHR    fourcc_mod_code(QTI, 41)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_10x6_KHR    __gbm_fourcc_mod_code(QTI, 41)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_10x8_KHR    fourcc_mod_code(QTI, 42)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_10x8_KHR    __gbm_fourcc_mod_code(QTI, 42)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_10x10_KHR   fourcc_mod_code(QTI, 43)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_10x10_KHR   __gbm_fourcc_mod_code(QTI, 43)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_12x10_KHR   fourcc_mod_code(QTI, 44)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_12x10_KHR   __gbm_fourcc_mod_code(QTI, 44)
 
-#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_12x12_KHR   fourcc_mod_code(QTI, 45)
+#define GBM_FORMAT_COMPRESSED_SRGB8_ALPHA8_ASTC_12x12_KHR   __gbm_fourcc_mod_code(QTI, 45)
 
-#define GBM_FORMAT_YCbCr_420_SP_VENUS_UBWC                  fourcc_mod_code(QTI, 46)
+#define GBM_FORMAT_YCbCr_420_SP_VENUS_UBWC                  __gbm_fourcc_mod_code(QTI, 46)
 
 #define GBM_FORMAT_YCbCr_420_TP10_UBWC                      __gbm_fourcc_code('Q', '1', '2', 'A')
 
