@@ -23,6 +23,11 @@
 #include <gbm.h>
 #include <gbm_priv.h>
 #include <wayland-server.h>
+#ifdef USE_GLIB
+#include <glib.h>
+#define strlcat g_strlcat
+#define strlcpy g_strlcpy
+#endif
 
 #define CHECK(cond) do {\
     if (!(cond)) {\
@@ -967,9 +972,9 @@ static int test_get_ubwc_status()
     }
     memset(buf, '\0', (num_tests * (sizeof(struct gbm_image_format_list) + 5)));
 
-    sprintf(buf, "%stest_get_ubwc_status results:\n", buf);
-    sprintf(buf, "%s=============================================================================\n", buf);
-    sprintf(buf, "%sGBM Image Format\t\tUsage Flag\t\tExpected Result\tTestResult\n", buf);
+    snprintf(buf, sizeof(buf), "%stest_get_ubwc_status results:\n", buf);
+    snprintf(buf, sizeof(buf), "%s=============================================================================\n", buf);
+    snprintf(buf, sizeof(buf), "%sGBM Image Format\t\tUsage Flag\t\tExpected Result\tTestResult\n", buf);
 
     for (j = 0; j < num_tests; j++) {
 
@@ -983,13 +988,13 @@ static int test_get_ubwc_status()
          CHECK(check_bo(gb_bo));
 
          prm=(void *)&ubwc_status;
-         strcpy(expected_result, (gbm_format_test[j].expected_test_result? success: failure));
+         strlcpy(expected_result, (gbm_format_test[j].expected_test_result? success: failure), sizeof(expected_result));
 
          ret=gbm_perform(GBM_PERFORM_GET_UBWC_STATUS,gb_bo, prm);
 
-         strcpy(test_result, ubwc_status? success: failure);
+         strlcpy(test_result, ubwc_status? success: failure, sizeof(test_result));
 
-         sprintf(buf, "%s%s\t%s\t%s\t\t%s\n", buf, gbm_format_test[j].gbm_format_str,
+         snprintf(buf, sizeof(buf), "%s%s\t%s\t%s\t\t%s\n", buf, gbm_format_test[j].gbm_format_str,
                                                  gbm_format_test[j].gbm_usage_flag_str,
                                                  expected_result, test_result);
          if(ret==GBM_ERROR_NONE) {
@@ -1012,9 +1017,9 @@ static int test_get_ubwc_status()
          gbm_bo_destroy(gb_bo);
     }
 
-    sprintf(buf, "%s\nOVERALL TEST RESULT: %s\n\n", buf, ubwc_test_status? success: failure);
-    sprintf(buf, "%s=============================================================================\n", buf);
-    sprintf(buf, "%s \0", buf);
+    snprintf(buf, sizeof(buf), "%s\nOVERALL TEST RESULT: %s\n\n", buf, ubwc_test_status? success: failure);
+    snprintf(buf, sizeof(buf), "%s=============================================================================\n", buf);
+    snprintf(buf, sizeof(buf), "%s \0", buf);
     printf("%s", test_result_buf);
     free(test_result_buf);
 
@@ -1328,22 +1333,22 @@ static int test_surface_ubwc_status()
   }
   memset(buf, '\0', (num_tests * (sizeof(struct gbm_image_format_list) + 5)));
 
-  sprintf(buf, "%stest_surface_ubwc_status results:\n", buf);
-  sprintf(buf, "%s========================================================================\n", buf);
-  sprintf(buf, "%sGBM Surface Format\t\tUsage Flag\t\tExpected Result\tTestResult\n", buf);
+  snprintf(buf, sizeof(buf), "%stest_surface_ubwc_status results:\n", buf);
+  snprintf(buf, sizeof(buf), "%s========================================================================\n", buf);
+  snprintf(buf, sizeof(buf), "%sGBM Surface Format\t\tUsage Flag\t\tExpected Result\tTestResult\n", buf);
 
   for (j = 0; j < num_tests; j++) {
 
        gbm_surf = gbm_surface_create(gbm, width, height, gbm_format_test[j].gbm_format,
                                      gbm_format_test[j].gbm_usage_flag);
 
-       strcpy(expected_result, (gbm_format_test[j].expected_test_result? success: failure));
+       strlcpy(expected_result, (gbm_format_test[j].expected_test_result? success: failure), sizeof(expected_result));
 
        ret = gbm_perform(GBM_PERFORM_GET_SURFACE_UBWC_STATUS, gbm_surf, &ubwc_status);
 
-       strcpy(test_result, ubwc_status? success: failure);
+       strlcpy(test_result, ubwc_status? success: failure, sizeof(test_result));
 
-       sprintf(buf, "%s%s\t%s\t%s\t\t%s\n", buf, gbm_format_test[j].gbm_format_str,
+       snprintf(buf, sizeof(buf), "%s%s\t%s\t%s\t\t%s\n", buf, gbm_format_test[j].gbm_format_str,
                                                gbm_format_test[j].gbm_usage_flag_str,
                                                expected_result, test_result);
        if (ret == GBM_ERROR_NONE) {
@@ -1360,9 +1365,9 @@ static int test_surface_ubwc_status()
        gbm_surface_destroy(gbm_surf);
   }
 
-  sprintf(buf, "%s\nOVERALL TEST RESULT: %s\n\n", buf, ubwc_test_status? success: failure);
-  sprintf(buf, "%s========================================================================\n", buf);
-  sprintf(buf, "%s \0", buf);
+  snprintf(buf, sizeof(buf), "%s\nOVERALL TEST RESULT: %s\n\n", buf, ubwc_test_status? success: failure);
+  snprintf(buf, sizeof(buf), "%s========================================================================\n", buf);
+  snprintf(buf, sizeof(buf), "%s \0", buf);
   printf("%s", test_result_buf);
   free(test_result_buf);
 

@@ -30,6 +30,12 @@
 #ifdef BUILD_HAS_WAYLAND_SUPPORT
 #include <wayland-server.h>
 #endif
+#ifdef USE_GLIB
+#include <glib.h>
+#define strlcat g_strlcat
+#define strlcpy g_strlcpy
+#endif
+
 #define DRM_DEVICE_NAME "/dev/dri/card0"
 #define RENDER_DEVICE_NAME "/dev/dri/renderD128"
 #define DRM_MODULE_NAME "msm_drm"
@@ -2278,14 +2284,16 @@ int msmgbm_perform(int operation, ... )
         case GBM_PERFORM_GET_DRM_DEVICE_NAME:
             {
                 char *drm_dev_name = va_arg(args,char *);
-                strcpy(drm_dev_name, DRM_DEVICE_NAME);
+                uint32_t size = va_arg(args, uint32_t);
+                strlcpy(drm_dev_name, DRM_DEVICE_NAME, size);
                 res = GBM_ERROR_NONE;
             }
             break;
         case GBM_PERFORM_GET_RENDER_DEVICE_NAME:
             {
                 char *render_dev_name = va_arg(args,char *);
-                strcpy(render_dev_name, RENDER_DEVICE_NAME);
+                uint32_t size = va_arg(args, uint32_t);
+                strlcpy(render_dev_name, RENDER_DEVICE_NAME, size);
                 res = GBM_ERROR_NONE;
             }
             break;
@@ -3080,8 +3088,8 @@ int msmgbm_bo_dump(struct gbm_bo * gbo)
 
     //sprintf(tmp_str, "%d", count++);
     snprintf(tmp_str, sizeof(tmp_str), "__%d_%d_%d_%d_%d_%lld", getpid(),ion_fd,width,height,format,time_usec);
-    strcat(file_nme,tmp_str);
-    strcat(file_nme,".dat");
+    strlcat(file_nme, tmp_str, sizeof(file_nme));
+    strlcat(file_nme, ".dat", sizeof(file_nme));
 
     fptr=fopen(file_nme, "w+");
     if(fptr == NULL)
