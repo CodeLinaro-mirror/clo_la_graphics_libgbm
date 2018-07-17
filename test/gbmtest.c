@@ -1970,11 +1970,11 @@ static int test_device_names(void)
     static char device_name[100];
     int dev_ret;
 
-    gbm_perform(GBM_PERFORM_GET_DRM_DEVICE_NAME, device_name);
+    gbm_perform(GBM_PERFORM_GET_DRM_DEVICE_NAME, device_name, sizeof(device_name));
     dev_ret = strcmp(device_name, drm_device_name);
     CHECK( (dev_ret == 0) );
 
-    gbm_perform(GBM_PERFORM_GET_RENDER_DEVICE_NAME, device_name);
+    gbm_perform(GBM_PERFORM_GET_RENDER_DEVICE_NAME, device_name, sizeof(device_name));
     dev_ret = strcmp(device_name, render_device_name);
     CHECK( (dev_ret == 0) );
 
