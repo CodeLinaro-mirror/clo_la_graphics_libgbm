@@ -1,5 +1,5 @@
 //**************************************************************************************************
-// Copyright (c) 2017 Qualcomm Technologies, Inc.
+// Copyright (c) 2017-2018 Qualcomm Technologies, Inc.
 // All Rights Reserved.
 // Confidential and Proprietary - Qualcomm Technologies, Inc.
 //**************************************************************************************************
@@ -264,7 +264,7 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
             }
 
             /*
-             * Close the GEM handle for both the BO buffer and Metadata
+             * Close the GEM handle for the BO buffer
              */
             memset(&gem_close, 0, sizeof(gem_close));
             if(bo->handle.u32){
@@ -274,14 +274,6 @@ msmgbm_bo_destroy(struct gbm_bo *bo)
                                              bo->handle.u32,strerror(errno));
             }
 
-            memset(&gem_close, 0, sizeof(gem_close));
-            if(bo->metadata_handle.u32){
-                gem_close.handle=bo->metadata_handle.u32;
-                if(ioctl(msm_gbm_bo->device->fd,DRM_IOCTL_GEM_CLOSE,&gem_close))
-                    LOG(LOG_ERR,"Failed to Close GEM Handle for BO=%p\n%s\n",
-                                     bo->metadata_handle.u32,strerror(errno));
-
-            }
         }
         unlock();
 
@@ -465,7 +457,6 @@ msmgbm_bo_create(struct gbm_device *gbm,
     uint32_t size = 0;
     uint32_t mt_size = 0;
     uint32_t gem_handle = 0;
-    uint32_t mt_gem_handle = 0;
     struct msmgbm_device *msm_dev = to_msmgbm_device(gbm);
     struct gbm_bo *gbmbo = NULL;
     struct msmgbm_bo *msm_gbmbo = NULL;
@@ -602,10 +593,9 @@ msmgbm_bo_create(struct gbm_device *gbm,
         return NULL;
     }
 
-    /* To get ion_fd and gem handle for the metadata structure
+    /* To get ion_fd for the metadata structure
      * Alignment of the buffer is fixed to Page size
      * ION Memory is from, the System heap
-     * We get the gem handle from the ion fd using PRIME ioctls
      */
 
    //Reset the data objects to be used for ION IOCTL's
@@ -652,28 +642,6 @@ msmgbm_bo_create(struct gbm_device *gbm,
         LOG(LOG_ERR,"Failed ION_IOC_ALLOC on Metadata BO Err:\n%s\n",strerror(errno));
         return NULL;
     }
-
-    //Use PRIME ioctl to convert to GEM handle
-    memset(&drm_args, 0, sizeof(drm_args));
-    //Use drm fd returned from previous drmOpen API
-    if(mt_fd_data.fd >0)
-    {
-        //Perform DRM IOCTL FD to Handle
-        drm_args.fd = mt_fd_data.fd;
-        if(ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &drm_args))
-        {
-            LOG(LOG_ERR,"failed to import gem_handle for Metadata from prime_fd=%d\n%s\n",strerror(errno));
-            return NULL;
-        }
-    }
-    else
-    {
-        LOG(LOG_ERR,"ION_IOC_MAP failed for Metadata Err:\n%s\n",strerror(errno));
-        return NULL;
-    }
-
-    mt_gem_handle=drm_args.handle;
-    LOG(LOG_DBG,"Gem Handle for Metadata =:%p\n",mt_gem_handle);
 
     //Free the ION Handle since we have the fd to deal with
     if(ioctl(msm_dev->iondev_fd, ION_IOC_FREE, &mt_handle_data)){
@@ -731,7 +699,6 @@ msmgbm_bo_create(struct gbm_device *gbm,
     gbmbo->ion_fd = fd_data.fd;
     gbmbo->handle.u32 = gem_handle;
     gbmbo->ion_metadata_fd = mt_fd_data.fd;
-    gbmbo->metadata_handle.u32 = mt_gem_handle;
     gbmbo->fbid = 0;                                     //$ drmModeAddFB2 ?
     gbmbo->format = format;
     gbmbo->width  = width;                               //BO width
@@ -753,7 +720,6 @@ msmgbm_bo_create(struct gbm_device *gbm,
     msm_gbmbo->mt_size = mt_size;
     msm_gbmbo->magic = QCMAGIC;
     msm_gbmbo->ion_handle = handle_data.handle;
-    msm_gbmbo->ion_mt_handle = mt_handle_data.handle;
 
     bo_handles[0] = gbmbo->handle.u32;
     pitches[0] = gbmbo->stride;
@@ -767,7 +733,6 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     struct gbm_bo *gbmbo = NULL;
     struct msmgbm_bo *msm_gbmbo = NULL;
     struct drm_prime_handle gemimport_req;
-    struct drm_prime_handle mtdadta_gemimport_req;
     struct gbm_import_fd_data *buffer_info = (struct gbm_import_fd_data *)buffer;
     struct gbm_device* gbm_dev = &(msm_dev->base);
     struct gbm_bufdesc bufdesc;
@@ -849,8 +814,6 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
-    memset(&mtdadta_gemimport_req, 0, sizeof(mtdadta_gemimport_req));
-
     //Initialize the helper structure
     bufdesc.Width  = buffer_info->width;
     bufdesc.Height = buffer_info->height;
@@ -901,7 +864,6 @@ msmgbm_bo_import_fd(struct msmgbm_device *msm_dev,
     msm_gbmbo->cpuaddr   = gbo_private_info.cpuaddr;
     msm_gbmbo->mt_cpuaddr   = gbo_private_info.mt_cpuaddr;
     msm_gbmbo->current_state   =  GBM_BO_STATE_FREE;
-    gbmbo->metadata_handle.u32 = NULL;
     msm_gbmbo->size      = size;
     msm_gbmbo->mt_size   = mt_size;
     msm_gbmbo->magic     = QCMAGIC;
@@ -924,7 +886,6 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
     struct gbm_bo *gbmbo = NULL;
     struct msmgbm_bo *msm_gbmbo = NULL;
     struct drm_prime_handle gemimport_req;
-    struct drm_prime_handle mtdadta_gemimport_req;
     struct wl_resource* resource = NULL;
     struct gbm_buf_info *buffer_info = NULL;
     struct gbm_device* gbm_dev = &(msm_dev->base);
@@ -1054,22 +1015,9 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
-    memset(&mtdadta_gemimport_req, 0, sizeof(mtdadta_gemimport_req));
-
     if(buffer_info->metadata_fd < 0)
-        LOG(LOG_DBG,"INVALID Metadata File descriptor provided(%d)\n",buffer_info->metadata_fd);
-    else
-    {
-        /* Import the gem handle for metadata BO */
-        mtdadta_gemimport_req.fd = buffer_info->metadata_fd;
-
-        ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &mtdadta_gemimport_req);
-
-        if (ret != 0){
-            LOG(LOG_ERR,"PRIME FD to Handle failed on device(%x), error = %d\n",msm_dev,ret);
-            return NULL;
-        }
-    }
+        LOG(LOG_DBG,"INVALID Metadata File descriptor provided(%d)\n",
+                                               buffer_info->metadata_fd);
 
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
@@ -1098,7 +1046,6 @@ msmgbm_bo_import_wl_buffer(struct msmgbm_device *msm_dev,
     msm_gbmbo->cpuaddr  = gbo_private_info.cpuaddr;
     msm_gbmbo->mt_cpuaddr = gbo_private_info.mt_cpuaddr;
     msm_gbmbo->current_state   =  GBM_BO_STATE_FREE;
-    gbmbo->metadata_handle.u32 = mtdadta_gemimport_req.handle;
     msm_gbmbo->size      = size;
     msm_gbmbo->mt_size   = mt_size;
     msm_gbmbo->magic     = QCMAGIC;
@@ -1124,7 +1071,6 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     struct gbm_bo *gbmbo = NULL;
     struct msmgbm_bo *msm_gbmbo = NULL;
     struct drm_prime_handle gemimport_req;
-    struct drm_prime_handle mtdadta_gemimport_req;
     struct gbm_buf_info *buffer_info = NULL;
     struct gbm_device* gbm_dev = &(msm_dev->base);
     struct gbm_bufdesc bufdesc;
@@ -1259,26 +1205,9 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
         return NULL;
     }
 
-    memset(&mtdadta_gemimport_req, 0, sizeof(mtdadta_gemimport_req));
-
     if(buffer_info->metadata_fd < 0)
         LOG(LOG_DBG,"INVALID Metadata File descriptor provided(%d)\n",
-                                             buffer_info->metadata_fd);
-    else
-    {
-
-        /* Import the gem handle for metadata BO */
-        mtdadta_gemimport_req.fd = buffer_info->metadata_fd;
-
-        ret = ioctl(msm_dev->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &mtdadta_gemimport_req);
-
-        if (ret != 0){
-            LOG(LOG_ERR,"PRIME FD to Handle failed on device(%x)\n %s\n",
-                                                   msm_dev,strerror(errno));
-            return NULL;
-        }
-    }
-
+                                               buffer_info->metadata_fd);
 
     msm_gbmbo = (struct msmgbm_bo *)calloc(1, sizeof(struct msmgbm_bo));
 
@@ -1307,7 +1236,6 @@ msmgbm_bo_import_gbm_buf(struct msmgbm_device *msm_dev,
     msm_gbmbo->cpuaddr   = gbo_private_info.cpuaddr;
     msm_gbmbo->mt_cpuaddr = gbo_private_info.mt_cpuaddr;
     msm_gbmbo->current_state   =  GBM_BO_STATE_FREE;
-    gbmbo->metadata_handle.u32 = mtdadta_gemimport_req.handle;
     msm_gbmbo->size            = size;
     msm_gbmbo->mt_size         = mt_size;
     msm_gbmbo->magic           = QCMAGIC;

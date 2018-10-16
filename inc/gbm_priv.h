@@ -510,7 +510,6 @@ struct gbm_bo {
    int ion_fd;                           /* ION buffer fd */
    int ion_metadata_fd;                  /* ION metadata fd */
    union gbm_bo_handle handle;           /* GEM handle */
-   union gbm_bo_handle metadata_handle;  /* GEM metadata handle */
    uint32_t format;                      /* buffer format */
    uint32_t width;                       /* unaligned width of the buffer in pixels */
    uint32_t height;                      /* unaligned height of the buffer in pixels */
